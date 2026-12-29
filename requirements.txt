@@ -1,0 +1,25 @@
+# ==============================================================================
+# Amoozesh-Bot — وابستگی‌ها (نسخه‌های قفل شده برای بازتولیدپذیری)
+# ==============================================================================
+
+# core
+baleRobot==0.1.1
+pandas==2.2.2
+openpyxl==3.1.2
+pypdf==4.2.0
+requests==2.31.0
+
+# professional tooling
+pydantic==2.7.3
+python-dotenv==1.0.1
+
+# Ollama is accessed through its HTTP API in llm.py; no legacy Ollama SDK is needed.
+# baleRobot supplies the async HTTP client used by the Bale API layer.
+
+# dev / CI (install via: pip install -e ".[dev]")
+# pytest==8.3.2
+# pytest-asyncio==0.23.7
+# pytest-cov==5.0.0
+# mypy==1.10.0
+# ruff==0.6.6
+# bandit==1.7.5

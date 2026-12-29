@@ -1,0 +1,69 @@
+name: Benchmark Models
+
+# مقایسه‌ی مدل‌های Ollama روی سوال‌های واقعی پروژه، با ثبت زمان و کیفیت.
+# Actions → Benchmark Models → Run workflow (لیست مدل‌ها را با کاما بده)
+# گزارش به‌صورت artifact ذخیره می‌شود.
+#
+# این workflow روی self-hosted runner اجرا می‌شود؛ مدل‌ها در پوشه‌ی دائمی
+# Ollama روی همان runner می‌مانند و کش محدود GitHub Actions استفاده نمی‌شود.
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: 'مدل‌ها با کاما جدا شوند'
+        required: false
+        default: 'gemma3:4b'
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: [self-hosted, amoozesh-bot]
+    timeout-minutes: 180
+    env:
+      OLLAMA_HOST: http://127.0.0.1:11434
+      OLLAMA_KEEP_ALIVE: 30m
+      THINK: "0"
+      NUM_CTX: "8192"
+      MAX_TOKENS: "512"
+      MAX_CONTEXT_CHARS: "6000"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install and start Ollama if needed
+        run: bash scripts/ensure_ollama_model.sh
+        env:
+          MODEL_NAME: gemma3:4b
+
+      - name: Run benchmark
+        env:
+          MODELS: ${{ inputs.models || 'gemma3:4b' }}
+        run: |
+          IFS=',' read -ra list <<< "$MODELS"
+          python scripts/bench_models.py --models "${list[@]}" --report reports/model-bench.md
+
+      - name: Upload report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-bench-report
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Show Ollama log
+        if: always()
+        run: tail -40 /tmp/amoozesh-ollama.log 2>/dev/null || true
