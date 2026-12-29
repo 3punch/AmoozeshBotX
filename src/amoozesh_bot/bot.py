@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import logging
 import sys
+import time
 from typing import Any
 
 from amoozesh_bot.bale import BaleApplication, BaleContext, UpdateWrapper
@@ -78,7 +79,23 @@ class AmoozeshBot:
         if self.app is None:  # دفاع در برابر تغییر lifecycle آینده
             raise RuntimeError("Application بله ساخته نشد")
         log.info("ربات بله در حال اجرا است (polling).")
-        self.app.run_polling(drop_pending_updates=False)
+        while True:
+            try:
+                self.app.run_polling(drop_pending_updates=False)
+            except KeyboardInterrupt:
+                raise
+            except Exception:
+                if getattr(self.app, "stop_requested", False):
+                    log.info("ربات بله تمیز متوقف شد.")
+                    return
+                log.exception("polling بله قطع شد؛ دوباره تلاش می‌شود.")
+                time.sleep(5)
+                continue
+            if getattr(self.app, "stop_requested", True):
+                log.info("ربات بله تمیز متوقف شد.")
+                return
+            log.warning("polling بله بدون توقف عمدی تمام شد؛ دوباره راه‌اندازی می‌شود.")
+            time.sleep(2)
 
 
 def main() -> None:

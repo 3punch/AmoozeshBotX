@@ -2,7 +2,7 @@
 # آماده‌سازی سرویس Ollama و مدل انتخاب‌شده؛ قابل استفاده روی runner مهمان یا شخصی.
 #
 # متغیرها:
-#   MODEL_NAME       نام مدل در Ollama             (پیش‌فرض: Gemma 3 4B)
+#   MODEL_NAME       نام مدل در Ollama             (قابل تنظیم)
 #   OLLAMA_HOST      آدرس Ollama                   (پیش‌فرض: http://127.0.0.1:11434)
 #   MIN_MEMORY_GIB   حداقل RAM/VRAMGiB            (پیش‌فرض: 6)
 #   MIN_DISK_GIB     فضای آزاد برای دانلود مدل    (پیش‌فرض: 8)

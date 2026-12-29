@@ -48,7 +48,7 @@ LAST_ERROR = ""
 
 
 class APIError(RuntimeError):
-    """خطای سرویس ابری (شبکه، کلید، سهمیه یا پاسخ نامعتبر)."""
+    """خطای سرویس ابری (شبکه، کلید، محدودیت یا پاسخ نامعتبر)."""
 
 
 def enabled() -> bool:
@@ -117,7 +117,7 @@ def generate(
     if response.status_code == 402:
         raise APIError("اعتبار حساب API تمام شده است (۴۰۲).")
     if response.status_code == 429:
-        raise APIError("سهمیه‌ی سرویس API پر شده است (۴۲۹)؛ بعداً امتحان کن.")
+        raise APIError("محدودیت سرویس API فعال شده است (۴۲۹)؛ بعداً امتحان کن.")
     if response.status_code != 200:
         LAST_ERROR = f"HTTP {response.status_code}: {response.text[:160]}"
         raise APIError(f"سرویس API خطا داد (HTTP {response.status_code}).")

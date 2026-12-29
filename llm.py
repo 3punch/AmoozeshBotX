@@ -5,7 +5,7 @@
 (پیش‌فرض http://127.0.0.1:11434) صدا زده می‌شود. هیچ API key ای لازم نیست.
 
 متغیرهای محیطی:
-    MODEL_NAME     نام مدل در Ollama            (پیش‌فرض: Gemma 3 4B)
+    MODEL_NAME     نام مدل در Ollama            (قابل تنظیم)
     THINK          حالت استدلال مدل‌های Qwen3    (۰ = خاموش، پیش‌فرض)
     OLLAMA_HOST    آدرس سرویس Ollama            (پیش‌فرض: http://127.0.0.1:11434)
     NUM_CTX        اندازه پنجره‌ی زمینه          (پیش‌فرض: 8192)
@@ -99,7 +99,7 @@ def model_is_available(timeout: int = 10) -> bool:
         candidate = canon(name)
         if candidate == target:
             return True
-        # نام‌های دارای namespace مثل library/gemma3:4b
+        # نام‌های دارای namespace، مثلاً library/<model-name>
         if "/" in candidate and candidate.split("/", 1)[1] == target:
             return True
     return False
@@ -137,11 +137,9 @@ def generate(
         raise LLMError(f"ارتباط با سرویس Ollama برقرار نشد: {exc}") from exc
 
     if resp.status_code == 404:
-        raise LLMError(
-            f"مدل «{MODEL_NAME}» روی Ollama نصب نیست. دستور «ollama pull {MODEL_NAME}» را اجرا کنید."
-        )
+        raise LLMError("مدل محلی روی Ollama نصب نیست. مدل موردنظر را با Ollama نصب کنید.")
     if resp.status_code != 200:
-        raise LLMError(f"Ollama خطا برگرداند (HTTP {resp.status_code}): {resp.text[:200]}")
+        raise LLMError(f"Ollama خطا برگرداند (HTTP {resp.status_code}).")
 
     try:
         data = resp.json()

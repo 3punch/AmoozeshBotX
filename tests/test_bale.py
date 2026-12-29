@@ -110,6 +110,24 @@ def test_application_dispatches_updates_and_closes_client(monkeypatch) -> None:
     assert app.client is None
 
 
+def test_polling_continues_until_explicit_stop(monkeypatch) -> None:
+    client = FakeClient()
+    client.updates = [raw_update("سلام")]
+    seen: list[str] = []
+    monkeypatch.setattr("amoozesh_bot.bale.AsyncBaleClient", lambda token: client)
+
+    async def handler(update: UpdateWrapper, context: BaleContext) -> None:
+        seen.append(update.message.text if update.message else "")
+        if len(seen) == 3:
+            app.stop_running()
+
+    app = BaleApplication("token", handler=handler)
+    app.run_polling()
+
+    assert seen == ["سلام", "سلام", "سلام"]
+    assert app.stop_requested is True
+
+
 def test_callback_wrapper_answers_and_edits(monkeypatch) -> None:
     client = FakeClient()
     bot = BaleBot(client)  # type: ignore[arg-type]

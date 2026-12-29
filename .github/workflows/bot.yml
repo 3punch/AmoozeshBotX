@@ -1,7 +1,7 @@
 name: Run Bale Bot 24/7
 
-# ربات بله روی runner مهمان GitHub اجرا می‌شود. پاسخ سریع همیشه از داده‌های
-# قطعی ساخته می‌شود؛ Ollama و gemma3 فقط برای تحلیل اختیاری /deep استفاده می‌شوند.
+# ربات بله روی runner مهمان GitHub اجرا می‌شود. پیش‌فرض همه‌ی پرسش‌ها با
+# مدل محلی هوش مصنوعی تحلیل می‌شوند و polling با retry و restart خودکار ادامه دارد.
 
 on:
   push:
@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write      # ذخیره‌ی سهمیه روی شاخه‌ی bot-state
+  contents: read
   issues: write        # گزارش شکست تست‌ها
 
 jobs:
@@ -33,10 +33,9 @@ jobs:
       API_BASE_URL: https://inference.dahl.global/v1
       API_MODEL: deepseek-ai/DeepSeek-V4-Flash-0731
       ENABLE_CLOUD_API: "1"
+      MODEL_ONLY: "1"
       MODEL_SUMMARY: "0"
       DEEP_MODE: "1"
-      QUOTA_PERSIST: "1"
-      QUOTA_STATE_BRANCH: bot-state
       THINK: "0"
       OLLAMA_HOST: http://127.0.0.1:11434
       OLLAMA_KEEP_ALIVE: 6h
@@ -67,14 +66,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Cache local Gemma 3 model
+      - name: Cache local AI model
         uses: actions/cache@v4
         continue-on-error: true
         with:
           path: ~/.ollama/models
           key: ollama-gemma3-4b-${{ runner.os }}-v1
 
-      - name: Run tests (non-blocking — fast data answers remain available)
+      - name: Run offline tests (non-blocking)
         id: tests
         continue-on-error: true
         env:
@@ -85,7 +84,7 @@ jobs:
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
             {
-              echo "تست‌های آفلاین شکست خوردند؛ ربات با پاسخ قطعی از داده بالا می‌آید."
+              echo "تست‌های آفلاین شکست خوردند؛ قبل از استقرار مجدد بررسی شوند."
               echo
               echo "- کامیت: \`${GITHUB_SHA:0:7}\`"
               echo "- اجرا: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
@@ -100,7 +99,7 @@ jobs:
             if [ -n "$num" ]; then
               gh issue comment "$num" --body-file /tmp/body.md || true
             else
-              gh issue create --title "❌ تست آفلاین شکست خورد — ربات با پاسخ قطعی بالا است" \
+              gh issue create --title "❌ تست آفلاین شکست خورد" \
                 --body-file /tmp/body.md || true
             fi
           fi
@@ -116,11 +115,11 @@ jobs:
                   --jq '.[] | select(.title | startswith("❌ تست آفلاین")) | .number' \
                 | head -1)
           if [ -n "$num" ]; then
-            gh issue comment "$num" --body "✅ تست‌ها دوباره سبز شدند؛ ربات بله در حال اجراست."
+            gh issue comment "$num" --body "✅ تست‌های آفلاین دوباره سبز شدند."
             gh issue close "$num"
           fi
 
-      - name: Ensure local Gemma 3 is available (optional)
+      - name: Ensure local AI model is available (optional)
         continue-on-error: true
         timeout-minutes: 15
         env:

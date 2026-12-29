@@ -1,17 +1,15 @@
 # AmoozeshBotX
 
 ربات فارسی **بله** برای انتخاب واحد و مرور تجربه‌های دانشجویان درباره‌ی استادها.
-این پروژه نسخه‌ی Bale از ریپوی `Amoozesh-Bot` است؛ منطق بازیابی داده، پاسخ قطعی،
-سهمیه، تحلیل مدل و تست‌ها حفظ شده و لایه‌ی پیام‌رسان با `baleRobot` پیاده شده است.
+این پروژه نسخه‌ی Bale از ریپوی `Amoozesh-Bot` است؛ بازیابی داده، تحلیل مدل و
+retryهای polling حفظ شده و لایه‌ی پیام‌رسان با `baleRobot` پیاده شده است.
 
 ## قابلیت‌ها
 
-- پاسخ سریع و داده‌محور از `courses.xlsx`، `professors.txt` و `knowledge_base.txt`،
-  بدون نیاز به صدا زدن مدل.
-- دستور `/deep <پرسش>` و دکمه‌ی تحلیل برای اجرای مدل محلی **Gemma 3** با Ollama.
-- دستور `/api <پرسش>` و API ابری اختیاری؛ بدون کلید ابری، تمام تحلیل‌ها محلی می‌مانند.
-- سهمیه‌ی روزانه: ۳ تحلیل محلی و ۱ تحلیل API برای هر کاربر، با ذخیره‌ی محلی و پشتیبان
-  روی شاخه‌ی `bot-state` در GitHub.
+- پیش‌فرض همه‌ی پرسش‌های عادی با «تحلیل دقیق تر با مدل هوش مصنوعی» و مدل محلی Ollama
+  تحلیل می‌شوند؛ پاسخ سریع داده‌محور فقط در مسیر legacy با `MODEL_ONLY=0` فعال است.
+- دستور `/deep <پرسش>` همان مسیر تحلیل مدل را به‌صورت صریح فراخوانی می‌کند.
+- دستور `/api <پرسش>` برای API ابری اختیاری است؛ مسیر پیش‌فرض محلی می‌ماند.
 - صفحه‌کلید پاسخ و دکمه‌های inline بله، شکستن پیام‌های بلند، retry در polling و
   پیام جایگزین در خطاها.
 - داده‌ها و مجموعه‌ی طلایی ارزیابی در همان پروژه نگه‌داری می‌شوند.
@@ -19,7 +17,7 @@
 ## پیش‌نیازها
 
 - Python 3.10 یا جدیدتر
-- برای تحلیل مدل: [Ollama](https://ollama.com/) و مدل `gemma3:4b`
+- برای تحلیل مدل: [Ollama](https://ollama.com/) و یک مدل محلی هوش مصنوعی
 - توکن بازوی بله از `@BotFather` در بله
 
 نصب وابستگی‌ها:
@@ -43,13 +41,18 @@ cp .env.example .env
 
 ```bash
 export BALE_BOT_TOKEN='توکن-بازوی-بله'
-# فقط برای حالت تحلیل مدل:
+# فقط برای حالت تحلیل مدل؛ مدل موردنظر را با Ollama نصب کنید:
 ollama serve
-ollama pull gemma3:4b
+# در صورت نیاز، نام مدل را با MODEL_NAME تنظیم کنید.
 python EntekhabVahedBot.py
 ```
 
-پاسخ سریع حتی بدون Ollama هم کار می‌کند؛ نبود مدل فقط دکمه‌ی تحلیل را غیرفعال می‌کند.
+برای پاسخ‌های مدل‌محور، Ollama و مدل باید در دسترس باشند. نبود مدل polling را متوقف
+نمی‌کند؛ ربات خطا را گزارش می‌دهد و برای اتصال دوباره تلاش می‌کند.
+
+`RUN_DURATION_MINUTES=0` پیش‌فرض است؛ یعنی polling تا توقف دستی ادامه دارد. در
+Docker و اجرای محلی نیز process تا خاموش شدن عمدی روشن می‌ماند. GitHub Actions به‌دلیل
+سقف زمانی runner، supervisor را برای rotation کنترل‌شده نگه می‌دارد.
 
 ### Secret گیت‌هاب
 
@@ -78,6 +81,7 @@ docker compose up --build -d
 ```bash
 make test                 # pytest با پوشش کد
 python tests/test_offline.py  # قراردادهای آفلاین و مدل جعلی
+python -m pytest tests/test_model_only.py  # تحلیل پیش‌فرض و restart مداوم polling
 make lint                 # Ruff
 make type-check           # MyPy روی بسته
 make sec                  # Bandit
@@ -85,14 +89,14 @@ python scripts/verify_imports.py
 ```
 
 workflowهای `.github/workflows/` شامل CI روی Python 3.10/3.11/3.12، اجرای ربات بله،
-بنچمارک مدل و بررسی کیفیت تحلیل هستند. مدل پیش‌فرض در همه‌ی مسیرها `gemma3:4b` است.
+بنچمارک مدل و بررسی کیفیت تحلیل هستند. مدل محلی هوش مصنوعی از طریق `MODEL_NAME` قابل تنظیم است.
 
 ## ساختار مهم
 
-- `EntekhabVahedBot.py` — هندلرها، دکمه‌ها، سهمیه و polling ربات
+- `EntekhabVahedBot.py` — هندلرها، تحلیل مدل‌محور و polling ربات
 - `src/amoozesh_bot/bale.py` — لایه‌ی `AsyncBaleClient` و تبدیل آپدیت‌های بله
 - `src/amoozesh_bot/config.py` — تنظیمات `BALE_BOT_TOKEN` و مدل
 - `retrieval.py`، `fallback.py`، `deep.py`، `llm.py` — بازیابی و پاسخ/تحلیل
-- `quota.py`، `reactions.py` — سهمیه و منطق واکنش
+- `reactions.py` — منطق واکنش
 - `courses.xlsx`، `professors.txt`، `knowledge_base.txt`، `curriculum.pdf` — داده‌ها
 - `tests/`، `eval/golden.json` — تست‌ها و مجموعه‌ی ارزیابی

@@ -30,7 +30,7 @@ class LLMProviderSettings(BaseModel):
 
     model_config = ConfigDict(protected_namespaces=())
 
-    # gemma3:4b سریع و مناسب اجرای محلی است؛ کاربر می‌تواند مدل دیگری را با
+    # مدل محلی هوش مصنوعی سریع است؛ کاربر می‌تواند مدل دیگری را با
     # MODEL_NAME انتخاب کند.
     model_name: str = Field(default="gemma3:4b", min_length=1)
     ollama_host: str = Field(default="http://127.0.0.1:11434", min_length=1)
@@ -66,20 +66,12 @@ class RetrievalSettings(BaseModel):
     deep_timeout: int = Field(default=900, gt=0)
 
 
-class QuotaSettings(BaseModel):
-    limits: dict[str, int] = Field(default_factory=lambda: {"deep": 3, "api": 1})
-    state_path: str = ".state/quotas.json"
-    state_branch: str = "bot-state"
-    state_file: str = ".state/quotas.json"
-    persist: bool = True
-    keep_days: int = Field(default=3, gt=0)
-
-
 class RuntimeSettings(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
     run_duration_minutes: float = Field(default=0.0, ge=0)
     model_summary: bool = False
+    model_only: bool = True
     deep_enabled: bool = True
     pending_ttl: int = Field(default=30 * 60, gt=0)
     pending_max: int = Field(default=400, gt=0)
@@ -89,7 +81,6 @@ class BotSettings(BaseModel):
     bale: BaleSettings
     llm: LLMProviderSettings
     retrieval: RetrievalSettings
-    quota: QuotaSettings
     runtime: RuntimeSettings
     data_dir: Path = Field(default=Path("."))
     log_level: str = Field(default="INFO", min_length=1)
@@ -152,16 +143,10 @@ def load_settings() -> BotSettings:
             deep_num_ctx=int(os.getenv("DEEP_NUM_CTX", "8192")),
             deep_timeout=int(os.getenv("DEEP_TIMEOUT", "900")),
         ),
-        quota=QuotaSettings(
-            state_path=os.getenv("QUOTA_STATE_PATH", ".state/quotas.json"),
-            state_branch=os.getenv("QUOTA_STATE_BRANCH", "bot-state"),
-            state_file=os.getenv("QUOTA_STATE_FILE", ".state/quotas.json"),
-            persist=os.getenv("QUOTA_PERSIST", "1") != "0",
-            keep_days=int(os.getenv("KEEP_DAYS", "3")),
-        ),
         runtime=RuntimeSettings(
             run_duration_minutes=float(os.getenv("RUN_DURATION_MINUTES", "0") or 0),
             model_summary=os.getenv("MODEL_SUMMARY", "0") == "1",
+            model_only=os.getenv("MODEL_ONLY", "1") == "1",
             deep_enabled=os.getenv("DEEP_MODE", "1") == "1",
             pending_ttl=int(os.getenv("PENDING_TTL", str(30 * 60))),
             pending_max=int(os.getenv("PENDING_MAX", "400")),

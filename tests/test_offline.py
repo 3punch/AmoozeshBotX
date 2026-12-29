@@ -447,7 +447,7 @@ def test_fallback():
         str(mixed),
     )
 
-    # --- نگهبان ضدتوهم با خروجی واقعی gemma3:4b (تست رگرسیون)
+    # --- نگهبان ضدتوهم با خروجی واقعی مدل محلی (تست رگرسیون)
     ctx_time, _ = store.build_context(
         "ساختمان داده و الگوریتم ها برای ورودی ۱۴۰۴ با همامی چه زمانی ارائه شده؟"
     )
@@ -535,7 +535,9 @@ def test_end_to_end():
     import EntekhabVahedBot as bot
     import llm
 
-    # --- حالت پیش‌فرض: بدون مدل، پاسخ فوری از داده
+    # این بخش مسیر legacy را با صراحت تست می‌کند؛ پیش‌فرض ربات مدل‌محور است.
+    old_model_only = bot.MODEL_ONLY
+    bot.MODEL_ONLY = False
     bot.MODEL_SUMMARY = False
     called = {"n": 0}
 
@@ -629,6 +631,7 @@ def test_end_to_end():
     msg4.chat.type = "supergroup"
     asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg4), context))
     check("در گروه با منشن جواب می‌دهد", msg4.answers == ["سلام 👋"], str(msg4.sent))
+    bot.MODEL_ONLY = old_model_only
 
 
 # ---------------------------------------------------------------- 3.7) حالت مدل
@@ -787,20 +790,14 @@ def test_deep_end_to_end():
     analysis = (
         "نتیجه: غلامیان انتخاب کم‌ریسک‌تری است.\n• درست‌تر نمره می‌دهد.\n• تهرانیان بیشتر نقد شده است."
     )
-    import tempfile
-
     import api_llm
-    import quota
 
     old_api_key = api_llm.API_KEY
-    old_quota = bot.QUOTA
     old_model_ready = bot.MODEL_READY
-    # کلید واقعی و شمارنده‌ی واقعی را کنار می‌گذاریم تا نتیجه به محیط وابسته نباشد
+    old_model_only = bot.MODEL_ONLY
+    # این تست مسیر legacyِ پاسخ سریع + دکمه را با صراحت فعال می‌کند.
+    bot.MODEL_ONLY = False
     api_llm.API_KEY = ""
-    bot.QUOTA = quota.QuotaStore(
-        path=os.path.join(tempfile.mkdtemp(prefix="quota-flow-"), "quotas.json"),
-        persist_remote=False,
-    )
     try:
         llm.generate = lambda messages, **kw: analysis
 
@@ -829,9 +826,14 @@ def test_deep_end_to_end():
             str(cq.edits[:1]),
         )
         check(
-            "تحلیل بدون سانسور جایگزین شد",
-            "🔓 تحلیل بدون سانسور" in cq.edits[-1],
+            "تحلیل دقیق تر با مدل هوش مصنوعی جایگزین شد",
+            "تحلیل دقیق تر با مدل هوش مصنوعی" in cq.edits[-1],
             cq.edits[-1][:60],
+        )
+        check(
+            "نام فنی مدل در پیام کاربر نیست",
+            llm.MODEL_NAME not in cq.edits[-1],
+            cq.edits[-1][:120],
         )
         check("خروجی، فهم مدل است نه فهرست داده", "کم‌ریسک‌تری" in cq.edits[-1])
         check("داده‌ی پایه برای شفافیت ضمیمه شد", "📊 داده‌ی پایه" in cq.edits[-1])
@@ -872,7 +874,7 @@ def test_deep_end_to_end():
         )
         check(
             "/deep مستقیم تحلیل می‌دهد",
-            "🔓 تحلیل بدون سانسور" in msg_cmd.placeholders[-1].text,
+            "تحلیل دقیق تر با مدل هوش مصنوعی" in msg_cmd.placeholders[-1].text,
             msg_cmd.placeholders[-1].text[:60],
         )
 
@@ -910,7 +912,7 @@ def test_deep_end_to_end():
         off_text = msg_off.placeholders[-1].text
         check(
             "‎/deep بدون مدل پاسخ سریع می‌دهد",
-            "مدل محلیِ تحلیل بدون سانسور" in off_text,
+            "تحلیل دقیق تر با مدل هوش مصنوعی" in off_text,
             off_text[:60],
         )
 
@@ -930,15 +932,15 @@ def test_deep_end_to_end():
     finally:
         llm.generate = original
         api_llm.API_KEY = old_api_key
-        bot.QUOTA = old_quota
         bot.MODEL_READY = old_model_ready
+        bot.MODEL_ONLY = old_model_only
 
 
 # ---------------------------------------------------------------- 5) گردش‌کارها
 
 
 def test_workflows():
-    print("\n[۵] گردش‌کارهای Actions (ربات همیشه بالا، مدل محلی اختیاری)")
+    print("\n[۵] گردش‌کارهای Actions (تحلیل مدل‌محور و polling مداوم)")
     import pathlib
 
     yml = pathlib.Path(".github/workflows/bot.yml").read_text(encoding="utf-8")
@@ -948,10 +950,17 @@ def test_workflows():
         "runs-on: [self-hosted, amoozesh-bot]" not in yml,
     )
     check(
-        "مدل Gemma 3 برای تحلیل محلی تنظیم شده",
+        "مدل محلی هوش مصنوعی برای تحلیل تنظیم شده",
         "MODEL_NAME: gemma3:4b" in yml,
     )
-    check("تحلیل بدون سانسور به مدل محلی محدود است", 'UNCENSORED_LOCAL_ONLY: "1"' in yml)
+    check(
+        "تحلیل دقیق تر با مدل هوش مصنوعی به مدل محلی محدود است", 'UNCENSORED_LOCAL_ONLY: "1"' in yml
+    )
+    check("همه‌ی پرسش‌ها به‌صورت پیش‌فرض با مدل تحلیل می‌شوند", 'MODEL_ONLY: "1"' in yml)
+    check(
+        "ذخیره‌سازی state و مجوز نوشتن از workflow حذف شده است",
+        "bot-state" not in yml and "contents: write" not in yml,
+    )
     check("هیچ کلید API ابری به ربات داده نمی‌شود", "OPENROUTER_API_KEY" not in yml)
     check("مدل محلی برای اجراهای بعدی cache می‌شود", "actions/cache@v4" in yml)
     check("تست آفلاین مسیر را نمی‌بندد (ربات همیشه بالا می‌آید)", "continue-on-error: true" in yml)
@@ -962,8 +971,10 @@ def test_workflows():
         "bash scripts/ensure_ollama_model.sh" in yml,
     )
     check(
-        "مرحله‌ی مدل اختیاری است و نبودش ربات را متوقف نمی‌کند",
-        "ensure_ollama_model.sh" in yml and "continue-on-error: true" in yml,
+        "نبود مدل polling را متوقف نمی‌کند",
+        "Ensure local AI model is available (optional)" in yml
+        and "continue-on-error: true" in yml
+        and "bash scripts/ensure_ollama_model.sh" in yml,
     )
 
     helper = pathlib.Path("scripts/ensure_ollama_model.sh").read_text(encoding="utf-8")
@@ -982,7 +993,7 @@ def test_workflows():
         )
 
 
-# ---------------------------------------------------------------- 3.8) سهمیه و API
+# ---------------------------------------------------------------- 3.8) API
 
 
 class FakeOpenAI(BaseHTTPRequestHandler):
@@ -1139,228 +1150,58 @@ def test_api_provider():
         server.shutdown()
 
 
-def test_quota():
-    print("\n[۳.۹] سهمیه‌ی روزانه‌ی هر کاربر")
-    import tempfile
-    from datetime import datetime, timedelta, timezone
-
-    import quota
-
-    with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "quotas.json")
-        store = quota.QuotaStore(path=path, persist_remote=False)
-
-        check("سقف پیش‌فرض: مدل ۳ بار", quota.LIMITS["deep"] == 3)
-        check("سقف پیش‌فرض: API ۱ بار", quota.LIMITS["api"] == 1)
-        check(
-            "کاربر تازه کل سهمیه را دارد",
-            store.remaining(11, "deep") == 3 and store.remaining(11, "api") == 1,
-        )
-
-        check("مصرف مدل ۱", store.consume(11, "deep"))
-        check("مصرف مدل ۲", store.consume(11, "deep"))
-        check("مصرف مدل ۳", store.consume(11, "deep"))
-        check("مصرف چهارم رد شد", not store.consume(11, "deep"))
-        check("سهمیه‌ی مدل صفر شد", store.remaining(11, "deep") == 0)
-
-        check("مصرف API ۱", store.consume(11, "api"))
-        check("مصرف API دوم رد شد", not store.consume(11, "api"))
-
-        check("کاربر دیگر سهمیه‌ی خودش را دارد", store.remaining(22, "deep") == 3)
-
-        store.refund(11, "deep")
-        check("برگشت سهمیه بعد از خطا", store.remaining(11, "deep") == 1)
-
-        reloaded = quota.QuotaStore(path=path, persist_remote=False)
-        check(
-            "سهمیه روی دیسک ماند",
-            reloaded.remaining(11, "deep") == 1 and reloaded.remaining(11, "api") == 0,
-        )
-
-        # گذشت روز ⇒ سهمیه‌ی تازه
-        original_today = quota.today_key
-        tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
-        quota.today_key = lambda now=None: original_today(tomorrow)
-        try:
-            check("روز بعد سهمیه ریست می‌شود", store.remaining(11, "deep") == 3)
-        finally:
-            quota.today_key = original_today
-
-        store.reset(11)
-        check("ریست دستی کار می‌کند", store.remaining(11, "api") == 1)
-
-    # --- ادغام با پشتیبان گیت‌هاب (max برنده است)
-    class FakeRemote:
-        def __init__(self, data):
-            self.data = data
-            self.saved = None
-
-        def load(self):
-            return self.data
-
-        def save(self, data):
-            self.saved = data
-            return True
-
-    with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "quotas.json")
-        today = quota.today_key()
-        # کلید خاموش‌کننده‌ی محیطی (QUOTA_PERSIST=0) را برای این دو بررسی
-        # موقتاً روشن می‌کنیم تا رفتار «همگام با ریموت» واقعاً سنجیده شود.
-        old_persist = quota.PERSIST
-        quota.PERSIST = True
-        try:
-            remote = FakeRemote({today: {"33": {"deep": 2}}})
-            store = quota.QuotaStore(path=path, remote=remote, persist_remote=True)
-            store.sync()
-            check(
-                "سهمیه‌ی گیت‌هاب خوانده شد",
-                store.remaining(33, "deep") == 1,
-                str(store.remaining(33, "deep")),
-            )
-            store.consume(33, "deep")
-            check("شمارنده‌ی محلی جلوتر از ریموت نگه داشته می‌شود", store.remaining(33, "deep") == 0)
-        finally:
-            quota.PERSIST = old_persist
+# ---------------------------------------------------------------- 3.95) تحلیل بدون محدودیت کاربری
 
 
-# ---------------------------------------------------------------- 3.95) سهمیه در ربات
-
-
-def test_rate_limits_in_bot():
-    print("\n[۳.۹۵] دکمه‌ها و سهمیه در ربات")
+def test_analysis_has_no_user_limit():
+    print("\n[۳.۹۵] تحلیل بدون محدودیت کاربری")
     import asyncio
-    import tempfile
     import types
 
     import api_llm
     import EntekhabVahedBot as bot
-    import llm
-    import quota
 
-    with tempfile.TemporaryDirectory() as tmp:
-        old_quota = bot.QUOTA
-        old_api_key = api_llm.API_KEY
-        old_cloud_enabled = api_llm.CLOUD_API_ENABLED
-        old_model_ready = bot.MODEL_READY
-        bot.QUOTA = quota.QuotaStore(path=os.path.join(tmp, "quotas.json"), persist_remote=False)
-        api_llm.API_KEY = "test-key"
-        bot.MODEL_READY = True
-        try:
-            # حالت پیش‌فرض ربات کاملاً محلی است؛ حتی با وجود کلید، API دیده نمی‌شود.
-            api_llm.CLOUD_API_ENABLED = False
-            local_markup = bot.deep_keyboard("غلامیان یا تهرانیان؟", 77)
-            local_rows = local_markup.inline_keyboard if local_markup else []
-            check(
-                "پیش‌فرض: فقط دکمه‌ی مدل محلی ساخته می‌شود",
-                len(local_rows) == 1 and local_rows[0][0].callback_data.startswith("deep:"),
-                str(local_markup),
-            )
+    old_api_key = api_llm.API_KEY
+    old_cloud_enabled = api_llm.CLOUD_API_ENABLED
+    old_model_ready = bot.MODEL_READY
+    old_run_deep = bot.run_deep
+    api_llm.API_KEY = ""
+    api_llm.CLOUD_API_ENABLED = False
+    bot.MODEL_READY = True
 
-            # مسیر قدیمی API فقط با فعال‌سازی صریح تست می‌شود.
-            api_llm.CLOUD_API_ENABLED = True
-            markup = bot.deep_keyboard("غلامیان یا تهرانیان؟", 77)
-            check(
-                "با فعال‌سازی صریح، دو دکمه ساخته شد (مدل + API)",
-                markup and len(markup.inline_keyboard) == 2,
-                str(markup),
-            )
-            deep_label = markup.inline_keyboard[0][0].text
-            api_label = markup.inline_keyboard[1][0].text
-            check("دکمه‌ی مدل سهمیه را نشان می‌دهد", "۳ از ۳" in deep_label, deep_label)
-            check("دکمه‌ی API سهمیه‌ی خودش را نشان می‌دهد", "۱ از ۱" in api_label, api_label)
-            check(
-                "callback دکمه‌ها کوتاه و تفکیک‌شده‌اند",
-                markup.inline_keyboard[0][0].callback_data.startswith("deep:")
-                and markup.inline_keyboard[1][0].callback_data.startswith("api:")
-                and all(len(row[0].callback_data) < 64 for row in markup.inline_keyboard),
-            )
+    async def fake_run_deep(*args, **kwargs):
+        return "تحلیل بدون محدودیت"
 
-            # مصرف کامل مدل ⇒ برچسب صفر
-            for _ in range(3):
-                bot.QUOTA.consume(77, "deep")
-            after = bot.deep_keyboard("غلامیان یا تهرانیان؟", 77)
-            check(
-                "دکمه‌ی مدل بعد از اتمام ۰ از ۳ نشان می‌دهد",
-                "۰ از ۳" in after.inline_keyboard[0][0].text,
-                after.inline_keyboard[0][0].text,
-            )
+    bot.run_deep = fake_run_deep
+    try:
+        markup = bot.deep_keyboard("غلامیان یا تهرانیان؟", 77)
+        rows = markup.inline_keyboard if markup else []
+        check("دکمه‌ی تحلیل بدون شمارنده ساخته می‌شود", len(rows) == 1, str(markup))
+        label = rows[0][0].text if rows else ""
+        check(
+            "برچسب دکمه محدودیت کاربری ندارد", "محدودیت" not in label and "از" not in label, label
+        )
 
-            # کلیک روی دکمه‌ی بی‌سهمیه ⇒ پیام روشن
+        # دو تحلیل متوالی با دو توکن باید هر دو اجرا شوند؛ هیچ سقفی وجود ندارد.
+        for _ in range(2):
             token = bot.remember_query("غلامیان یا تهرانیان؟", 77)
-            cq = FakeCallbackQuery(f"deep:{token}")
-            cq.from_user = types.SimpleNamespace(id=77)
+            callback = FakeCallbackQuery(f"deep:{token}")
+            callback.from_user = types.SimpleNamespace(id=77)
             asyncio.run(
-                bot.deep_callback(types.SimpleNamespace(callback_query=cq), types.SimpleNamespace())
-            )
-            check(
-                "سهمیه‌ی تمام‌شده با پیام روشن گفته می‌شود",
-                "سهمیه‌ی امروزت" in cq.edits[-1],
-                cq.edits[-1][:80],
-            )
-            check("به گزینه‌ی دیگر ارجاع می‌دهد", "API" in cq.edits[-1])
-
-            # سهمیه‌ی API مصرف‌شده ⇒ پیام آن هم پیام درست بدهد
-            bot.QUOTA.consume(77, "api")
-            token_api = bot.remember_query("غلامیان یا تهرانیان؟", 77)
-            cq_api = FakeCallbackQuery(f"api:{token_api}")
-            cq_api.from_user = types.SimpleNamespace(id=77)
-            asyncio.run(
-                bot.api_callback(
-                    types.SimpleNamespace(callback_query=cq_api), types.SimpleNamespace()
+                bot.deep_callback(
+                    types.SimpleNamespace(callback_query=callback), types.SimpleNamespace()
                 )
             )
-            check("سهمیه‌ی API هم گارد دارد", "سهمیه‌ی امروزت" in cq_api.edits[-1])
-
-            # خطای زیرساخت ⇒ سهمیه برمی‌گردد (برای تست مدل محلی، مسیر API خاموش)
-            api_llm.CLOUD_API_ENABLED = False
-            bot.QUOTA.reset(88)
-            original_generate = llm.generate
-
-            def boom(*a, **kw):
-                raise llm.LLMError("Ollama قطع است")
-
-            llm.generate = boom
-            try:
-                asyncio.run(
-                    bot.run_deep(
-                        bot.STORE,
-                        "غلامیان یا تهرانیان؟",
-                        provider="deep" if False else "local",
-                        user_id=88,
-                    )
-                )
-            finally:
-                llm.generate = original_generate
             check(
-                "خطای مدل سهمیه را مصرف نمی‌کند",
-                bot.QUOTA.remaining(88, "deep") == 3,
-                str(bot.QUOTA.remaining(88, "deep")),
+                "تحلیل حتی پس از تحلیل قبلی هم اجرا می‌شود",
+                callback.edits[-1] == "تحلیل بدون محدودیت",
+                callback.edits[-1],
             )
-
-            # اجرای موفق سهمیه را کم می‌کند
-            llm.generate = lambda *a, **kw: (
-                "نتیجه: غلامیان انتخاب کم‌ریسک‌تری است.\n"
-                "• چند نفر می‌گویند درست‌تر نمره می‌دهد.\n"
-                "• تهرانیان نقد بیشتری گرفته است."
-            )
-            try:
-                text = asyncio.run(
-                    bot.run_deep(bot.STORE, "غلامیان یا تهرانیان؟", provider="local", user_id=88)
-                )
-            finally:
-                llm.generate = original_generate
-            check(
-                "اجرای موفق یک واحد از سهمیه کم کرد",
-                bot.QUOTA.remaining(88, "deep") == 2,
-                str(bot.QUOTA.remaining(88, "deep")),
-            )
-            check("سهمیه‌ی باقی‌مانده در پاسخ دیده می‌شود", "سهمیه‌ی امروز" in text, text[-120:])
-        finally:
-            bot.QUOTA = old_quota
-            api_llm.API_KEY = old_api_key
-            api_llm.CLOUD_API_ENABLED = old_cloud_enabled
-            bot.MODEL_READY = old_model_ready
+    finally:
+        bot.run_deep = old_run_deep
+        api_llm.API_KEY = old_api_key
+        api_llm.CLOUD_API_ENABLED = old_cloud_enabled
+        bot.MODEL_READY = old_model_ready
 
 
 # ---------------------------------------------------------------- 3.96) مجموعه‌ی طلایی
@@ -1408,26 +1249,13 @@ def test_golden_eval():
 
 
 def isolate_environment() -> None:
-    """تست‌ها نباید به کلید API واقعی یا سهمیه‌ی واقعی وابسته باشند.
-
-    روی runner گیت‌هاب، secret ممکن است وجود داشته باشد و `.state/` هم بین
-    اجراها بماند؛ آن وقت نتیجه‌ی تست به محیط بستگی پیدا می‌کند نه به کد.
-    """
-    import tempfile
-
+    """تست‌ها نباید به کلید API واقعی وابسته باشند."""
     os.environ.pop("API_KEY", None)
     os.environ.pop("DAHL_API_KEY", None)
     os.environ.pop("OPENROUTER_API_KEY", None)
-    # تست‌ها نباید به فعال بودن API ابری وابسته باشند.
     os.environ["ENABLE_CLOUD_API"] = "0"
-    os.environ["QUOTA_PERSIST"] = "0"
     os.environ.pop("GITHUB_TOKEN", None)
     os.environ.pop("GITHUB_REPOSITORY", None)
-    import quota
-
-    quota.PERSIST = False
-    quota.STATE_PATH = os.path.join(tempfile.mkdtemp(prefix="quota-test-"), "quotas.json")
-    quota.STATE_FILE = quota.STATE_PATH
 
 
 def test_always_reply_guards():
@@ -1440,11 +1268,13 @@ def test_always_reply_guards():
     import EntekhabVahedBot as bot
 
     old_summary = bot.MODEL_SUMMARY
+    old_model_only = bot.MODEL_ONLY
     old_baseline = bot.PENDING_BASELINE
     old_drop = bot.DROP_PENDING
     old_after = bot.REPLACEMENT_AFTER_SECONDS
     try:
         bot.MODEL_SUMMARY = False
+        bot.MODEL_ONLY = False
         ctx = types.SimpleNamespace(bot=types.SimpleNamespace(id=1, username="amoozeshbot"))
 
         # الف) خطای داخل build_context ⇒ on_error پیام جایگزین می‌فرستد (سکوت = خطا)
@@ -1501,6 +1331,7 @@ def test_always_reply_guards():
         check("پیش‌فرض: پیام صف دور ریخته نمی‌شود", bot.DROP_PENDING is False)
     finally:
         bot.MODEL_SUMMARY = old_summary
+        bot.MODEL_ONLY = old_model_only
         bot.PENDING_BASELINE = old_baseline
         bot.DROP_PENDING = old_drop
         bot.REPLACEMENT_AFTER_SECONDS = old_after
@@ -1516,8 +1347,7 @@ if __name__ == "__main__":
     test_end_to_end()
     test_deep_end_to_end()
     test_api_provider()
-    test_quota()
-    test_rate_limits_in_bot()
+    test_analysis_has_no_user_limit()
     test_golden_eval()
     test_workflows()
     test_always_reply_guards()

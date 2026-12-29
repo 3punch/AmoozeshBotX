@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from amoozesh_bot.config import BotSettings, QuotaSettings, load_settings
+from amoozesh_bot.config import BotSettings, load_settings
 
 
 def test_default_settings_load(monkeypatch):
@@ -14,6 +14,7 @@ def test_default_settings_load(monkeypatch):
     assert isinstance(settings, BotSettings)
     assert settings.bale.token == "123:abc"
     assert settings.retrieval.max_context_chars == 4000
+    assert settings.runtime.model_only is True
 
 
 def test_missing_token_raises(monkeypatch):
@@ -22,7 +23,7 @@ def test_missing_token_raises(monkeypatch):
         load_settings()
 
 
-def test_default_model_is_fast_local_gemma3(monkeypatch):
+def test_default_model_is_fast_local(monkeypatch):
     monkeypatch.setenv("BALE_BOT_TOKEN", "123:abc")
     monkeypatch.delenv("MODEL_NAME", raising=False)
 
@@ -47,6 +48,7 @@ def test_runtime_tuning_is_read_from_environment(monkeypatch):
     monkeypatch.setenv("MAX_PROF_BLOCK_CHARS", "700")
     monkeypatch.setenv("PENDING_TTL", "120")
     monkeypatch.setenv("PENDING_MAX", "50")
+    monkeypatch.setenv("MODEL_ONLY", "0")
     monkeypatch.setenv("LOG_LEVEL", "debug")
 
     settings = load_settings()
@@ -54,13 +56,5 @@ def test_runtime_tuning_is_read_from_environment(monkeypatch):
     assert settings.retrieval.max_prof_block_chars == 700
     assert settings.runtime.pending_ttl == 120
     assert settings.runtime.pending_max == 50
+    assert settings.runtime.model_only is False
     assert settings.log_level == "DEBUG"
-
-
-def test_quota_defaults_are_not_shared_between_instances():
-    first = QuotaSettings()
-    second = QuotaSettings()
-
-    first.limits["deep"] = 0
-
-    assert second.limits["deep"] == 3

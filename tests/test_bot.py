@@ -46,3 +46,24 @@ def test_bot_uses_bale_polling_lifecycle(monkeypatch, settings) -> None:
     ]
     assert callable(applications[0].kwargs["handler"])
     assert callable(applications[0].kwargs["error_handler"])
+
+
+def test_bot_restarts_unexpected_polling_exit(monkeypatch, settings) -> None:
+    class RestartingApplication(FakeApplication):
+        def __init__(self, token: str) -> None:
+            super().__init__(token)
+            self.stop_requested = False
+
+        def run_polling(self, **kwargs: Any) -> None:
+            super().run_polling(**kwargs)
+            self.stop_requested = len(self.poll_calls) > 1
+
+    monkeypatch.setattr("amoozesh_bot.bot.time.sleep", lambda _seconds: None)
+    bot = AmoozeshBot(settings)
+    app = RestartingApplication(settings.bale.token)
+    bot.app = app
+
+    bot.run()
+
+    assert len(app.poll_calls) == 2
+    assert app.stop_requested is True

@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 # ایzolate محیط تست از متغیرهای الحقيقي
-os.environ["QUOTA_PERSIST"] = "0"
 os.environ["BALE_BOT_TOKEN"] = "test_token_123:ABC"
 os.environ["GITHUB_TOKEN"] = ""
 os.environ["GITHUB_REPOSITORY"] = ""
