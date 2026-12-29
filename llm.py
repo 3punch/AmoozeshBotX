@@ -175,7 +175,7 @@ def generate(
 def preload() -> bool:
     """مدل را از قبل در حافظه بار می‌کند تا اولین پاسخ کاربر سریع باشد."""
     try:
-        requests.post(
+        response = requests.post(
             f"{OLLAMA_HOST}/api/generate",
             json={
                 "model": MODEL_NAME,
@@ -186,6 +186,7 @@ def preload() -> bool:
             },
             timeout=min(LLM_TIMEOUT, 120),
         )
+        response.raise_for_status()
         return True
     except requests.RequestException:
         return False

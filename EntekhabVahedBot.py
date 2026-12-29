@@ -23,6 +23,14 @@ import threading
 import time
 from pathlib import Path
 
+# قبل از import ماژول‌ها، .env را بخوان تا تنظیمات محلی اعمال شوند.
+try:
+    from dotenv import load_dotenv
+except ImportError:  # pragma: no cover - نصب حداقلی optional است
+    pass
+else:
+    load_dotenv(Path(__file__).resolve().parent / ".env")
+
 import api_llm
 import deep
 import fallback

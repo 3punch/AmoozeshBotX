@@ -25,11 +25,8 @@ services:
     environment:
       DATA_DIR: /app
       OLLAMA_HOST: http://ollama:11434
-    volumes:
-      - bot_state:/app/.state
     restart: unless-stopped
     command: ["python", "EntekhabVahedBot.py"]
 
 volumes:
   ollama_data:
-  bot_state:
