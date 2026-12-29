@@ -70,9 +70,8 @@ class RuntimeSettings(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
     run_duration_minutes: float = Field(default=0.0, ge=0)
-    model_summary: bool = False
-    pending_ttl: int = Field(default=30 * 60, gt=0)
-    pending_max: int = Field(default=400, gt=0)
+    # تحلیل خودکار همه‌ی پیام‌ها با مدل (پیش‌فرض روشن؛ هیچ گزینه‌ای در ربات ندارد).
+    ai_analysis: bool = True
 
 
 class BotSettings(BaseModel):
@@ -143,9 +142,7 @@ def load_settings() -> BotSettings:
         ),
         runtime=RuntimeSettings(
             run_duration_minutes=float(os.getenv("RUN_DURATION_MINUTES", "0") or 0),
-            model_summary=os.getenv("MODEL_SUMMARY", "0") == "1",
-            pending_ttl=int(os.getenv("PENDING_TTL", str(30 * 60))),
-            pending_max=int(os.getenv("PENDING_MAX", "400")),
+            ai_analysis=os.getenv("AI_ANALYSIS", "1") == "1",
         ),
         data_dir=Path(os.getenv("DATA_DIR", ".")),
         log_level=os.getenv("LOG_LEVEL", "INFO"),

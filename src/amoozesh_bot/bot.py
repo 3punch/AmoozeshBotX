@@ -62,9 +62,7 @@ class AmoozeshBot:
         runtime_values = {
             "STORE": self.store,
             "RUN_DURATION_MINUTES": self.settings.runtime.run_duration_minutes,
-            "MODEL_SUMMARY": self.settings.runtime.model_summary,
-            "PENDING_TTL": self.settings.runtime.pending_ttl,
-            "PENDING_MAX": self.settings.runtime.pending_max,
+            "AI_ANALYSIS": self.settings.runtime.ai_analysis,
         }
         for name, value in runtime_values.items():
             setattr(runtime, name, value)

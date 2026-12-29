@@ -160,18 +160,36 @@ class BaleBot:
         ``baleRobot`` این متد را ندارد؛ مستقیم از کلاینت زیرین صدا می‌زنیم.
         هر عضو ``reaction`` می‌تواند رشته‌ی ایموجی یا دیکشنری آماده‌ی
         ``{"type": "emoji", "emoji": ...}`` باشد.
+
+        بله در نسخه‌های مختلف، شکل آرگومان ``reaction`` را متفاوت می‌پذیرد
+        (فهرست دیکشنری یا فهرست رشته). هر دو شکل امتحان می‌شود تا واکنش در
+        نسخه‌های قدیمی‌تر و جدیدتر ثبت شود؛ خطای آخر به بالا داده می‌شود.
         """
-        items = [
-            {"type": "emoji", "emoji": item} if isinstance(item, str) else item for item in reaction
+        emojis = [item["emoji"] if isinstance(item, dict) else item for item in reaction]
+        shapes: list[Any] = [
+            [{"type": "emoji", "emoji": emoji} for emoji in emojis],
+            list(emojis),
+            # برخی نسخه‌ها فقط یک آبجکت تکی می‌پذیرند.
+            {"type": "emoji", "emoji": emojis[0]} if len(emojis) == 1 else None,
         ]
-        result = await self.client._request(
-            "setMessageReaction",
-            chat_id=chat_id,
-            message_id=message_id,
-            reaction=items,
-            **kwargs,
-        )
-        return bool(result)
+        shapes = [shape for shape in shapes if shape is not None]
+        last_error: Exception | None = None
+        for items in shapes:
+            try:
+                result = await self.client._request(
+                    "setMessageReaction",
+                    chat_id=chat_id,
+                    message_id=message_id,
+                    reaction=items,
+                    **kwargs,
+                )
+            except Exception as exc:  # شکل رد شد؛ شکل بعدی را امتحان می‌کنیم
+                last_error = exc
+                continue
+            return bool(result)
+        if last_error is None:  # pragma: no cover - shapes همیشه پر است
+            return False
+        raise last_error
 
     async def aclose(self) -> None:
         await self.client.aclose()

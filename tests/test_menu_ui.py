@@ -57,14 +57,17 @@ def test_private_start_shows_voice_toggle_keyboard(monkeypatch) -> None:
     assert "پاسخ صوتی" in message.sent[0][0]
 
 
-def test_private_start_without_voice_service_has_no_keyboard(monkeypatch) -> None:
+def test_private_start_shows_voice_keyboard_even_without_tts_service(monkeypatch) -> None:
+    """دکمه‌ی پاسخ صوتی نباید پنهان شود؛ وگرنه کاربر از وجودش باخبر نمی‌شود."""
     monkeypatch.setattr(voice, "available", lambda: False)
     message, update, context = _start()
     monkeypatch.setattr(bot, "_maybe_replacement", _no_replacement)
 
     asyncio.run(bot.start_command(update, context))
 
-    assert message.sent[0][1]["reply_markup"] is None
+    markup = message.sent[0][1]["reply_markup"]
+    assert isinstance(markup, ReplyKeyboardMarkup)
+    assert markup.keyboard[0][0].text == bot.VOICE_BUTTON
 
 
 def test_model_analysis_option_is_removed_everywhere(monkeypatch) -> None:
@@ -90,14 +93,17 @@ def test_old_deep_button_text_now_gets_regular_data_answer(monkeypatch) -> None:
     )
     monkeypatch.setattr(bot.fallback, "answer", lambda _store, _q: "🎯 پاسخ داده")
 
-    deep_called: list[str] = []
+    analyzed: list[str] = []
 
-    async def must_not_run_deep(*_args, **_kwargs):
-        deep_called.append("deep")
+    async def fake_run_deep(_store, query, provider="api", user_id=None):
+        analyzed.append(query)
+        return "🤖 تحلیل با مدل هوش مصنوعی\n\nپاسخ تحلیلی"
 
-    monkeypatch.setattr(bot, "_api_command_inner", must_not_run_deep)
+    monkeypatch.setattr(bot, "analysis_provider", lambda: "api")
+    monkeypatch.setattr(bot, "run_deep", fake_run_deep)
     message = FakeMessage(DEEP_OPTION_TEXT)
     asyncio.run(bot._handle_message_inner(SimpleNamespace(message=message), context))
 
-    assert deep_called == []
-    assert "🎯 پاسخ داده" in message.sent[-1][0]
+    # متن دکمه‌ی قدیمی یک پرسش عادی است: تحلیل خودکار می‌شود، مسیر دیگری وجود ندارد.
+    assert analyzed == [DEEP_OPTION_TEXT]
+    assert "پاسخ تحلیلی" in message.sent[-1][0]

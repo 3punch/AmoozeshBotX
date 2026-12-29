@@ -25,8 +25,8 @@ def test_legacy_deep_provider_can_still_use_cloud_fallback(monkeypatch) -> None:
     assert deep._uses_cloud("deep") is True
 
 
-def test_startup_without_model_summary_never_touches_ollama(monkeypatch) -> None:
-    """پیش‌فرض: پاسخ‌ها از داده ساخته می‌شوند؛ راه‌اندازی نباید سراغ Ollama برود."""
+def test_startup_skips_ollama_when_cloud_api_is_configured(monkeypatch) -> None:
+    """با کلید ابری، تحلیل خودکار از API می‌رود و راه‌اندازی نباید سراغ Ollama برود."""
     import EntekhabVahedBot as bot
     import llm
 
@@ -38,11 +38,11 @@ def test_startup_without_model_summary_never_touches_ollama(monkeypatch) -> None
 
     app = SimpleNamespace(bot=SimpleNamespace(get_updates=no_updates))
     monkeypatch.setattr(bot, "MODEL_READY", False)
-    monkeypatch.setattr(bot, "MODEL_SUMMARY", False)
+    monkeypatch.setattr(bot, "AI_ANALYSIS", True)
     monkeypatch.setattr(bot, "RUN_DURATION_MINUTES", 0)
 
-    def must_not_probe() -> bool:
-        raise AssertionError("Ollama must not be probed when MODEL_SUMMARY is off")
+    def must_not_probe(**_kwargs) -> bool:
+        raise AssertionError("Ollama must not be probed when the cloud API is configured")
 
     monkeypatch.setattr(llm, "server_reachable", must_not_probe)
     monkeypatch.setattr(api_llm, "enabled", lambda: True)
@@ -55,15 +55,17 @@ def test_startup_without_model_summary_never_touches_ollama(monkeypatch) -> None
 
 
 def test_startup_marks_model_unready_when_ollama_is_down(monkeypatch) -> None:
-    """با MODEL_SUMMARY=1 و نبود Ollama، جمع‌بندی مدل غیرفعال می‌ماند؛ خطا نیست."""
+    """بدون کلید ابری و با نبود Ollama، تحلیل محلی غیرفعال می‌ماند؛ خطا نیست."""
     import EntekhabVahedBot as bot
     import llm
 
     app = SimpleNamespace(bot=SimpleNamespace(get_updates=lambda **kwargs: []))
     monkeypatch.setattr(bot, "MODEL_READY", False)
-    monkeypatch.setattr(bot, "MODEL_SUMMARY", True)
+    monkeypatch.setattr(bot, "AI_ANALYSIS", True)
     monkeypatch.setattr(bot, "RUN_DURATION_MINUTES", 0)
-    monkeypatch.setattr(llm, "server_reachable", lambda: False)
+    monkeypatch.setattr(api_llm, "enabled", lambda: False)
+    monkeypatch.setattr(bot.api_llm, "enabled", lambda: False)
+    monkeypatch.setattr(llm, "server_reachable", lambda **_kwargs: False)
 
     asyncio.run(bot.on_startup(app))
 

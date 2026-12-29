@@ -75,9 +75,7 @@ def test_runtime_settings_are_applied_to_script(monkeypatch, settings) -> None:
     monkeypatch.setattr("amoozesh_bot.bot.setup_logging", lambda **kwargs: None)
     monkeypatch.setattr("amoozesh_bot.bot.importlib.import_module", lambda _name: runtime)
     settings.runtime.run_duration_minutes = 2.5
-    settings.runtime.model_summary = True
-    settings.runtime.pending_ttl = 123
-    settings.runtime.pending_max = 45
+    settings.runtime.ai_analysis = False
     bot = AmoozeshBot(settings)
     store = SimpleNamespace()
     bot.store = store
@@ -86,6 +84,4 @@ def test_runtime_settings_are_applied_to_script(monkeypatch, settings) -> None:
 
     assert runtime.STORE is store
     assert runtime.RUN_DURATION_MINUTES == 2.5
-    assert runtime.MODEL_SUMMARY is True
-    assert runtime.PENDING_TTL == 123
-    assert runtime.PENDING_MAX == 45
+    assert runtime.AI_ANALYSIS is False

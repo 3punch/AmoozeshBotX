@@ -54,7 +54,9 @@ def reaction_for_query(store, query: str, facts: str | None) -> str | None:
     if has_archive_humor:
         return "🤣"
     if positive + negative < 2:
-        return None
+        # داده‌ی کافی برای قضاوت نیست، ولی پرسش درباره‌ی استاد بود و پاسخ داده شد؛
+        # یک واکنش خنثی (تأیید دریافت/پاسخ) بهتر از سکوت کامل است.
+        return "👍"
     if negative > positive:
         return "😐"
     if positive > negative:

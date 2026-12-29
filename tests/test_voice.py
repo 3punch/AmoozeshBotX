@@ -31,7 +31,7 @@ class _VoiceMessage:
 
 def test_clean_for_speech_removes_emoji_and_separators() -> None:
     text = (
-        "⚡ تحلیل با API (test/model-1)\n"
+        "🤖 تحلیل با مدل هوش مصنوعی\n"
         "━━━━━━━━━━━━━━━━━━\n"
         "• نتیجه: غلامیان بهتر است 😀\n"
         "https://example.com\n"
@@ -136,4 +136,24 @@ def test_voice_button_without_service_warns(monkeypatch) -> None:
     asyncio.run(bot._handle_message_inner(SimpleNamespace(message=message), context))
 
     assert context.user_data[bot.VOICE_KEY] is True
-    assert "در دسترس نیست" in message.sent[0][0]
+    assert "آماده نیست" in message.sent[0][0]
+
+
+def test_rejected_voice_falls_back_to_audio_file(monkeypatch) -> None:
+    """اگر بله پیام صوتی را نپذیرد، همان صدا به‌صورت فایل صوتی می‌رود."""
+
+    async def fake_synthesize(text: str):
+        return b"ogg-bytes", "voice", b"mp3-bytes"
+
+    monkeypatch.setattr(voice, "available", lambda: True)
+    monkeypatch.setattr(voice, "synthesize", fake_synthesize)
+
+    class _StrictMessage(_VoiceMessage):
+        async def send_voice(self, audio: bytes) -> None:
+            raise bot.BadRequest("voice too large")
+
+    message = _StrictMessage()
+    context = SimpleNamespace(user_data={bot.VOICE_KEY: True})
+    asyncio.run(bot._maybe_send_voice(message, context, "متن پاسخ"))
+
+    assert message.audios == [b"mp3-bytes"]
