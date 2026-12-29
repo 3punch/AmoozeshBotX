@@ -12,6 +12,7 @@ import json
 import os
 import sys
 import threading
+import types
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 try:
@@ -510,13 +511,18 @@ class FakeMessage:
         self.text = text
         self.chat = chat or FakeChat()
         self.reply_to_message = None
+        self.from_user = types.SimpleNamespace(id=7)
+        self.message_id = 500
+        self.chat_id = 100
         self.sent = []
         self.placeholders = []
+        self.markups = []
 
     async def reply_text(self, text, *a, **kw):
         ph = FakePlaceholder(text)
         self.placeholders.append(ph)
         self.sent.append(text)
+        self.markups.append(kw.get("reply_markup"))
         return ph
 
     @property
@@ -528,109 +534,122 @@ class FakeMessage:
 
 
 def test_end_to_end():
-    print("\n[۴] مسیر کامل هندلر بله (مدل جعلی)")
+    print("\n[۴] مسیر کامل هندلر بله (تحلیل خودکار، مدل جعلی)")
     import asyncio
     import types
 
     import EntekhabVahedBot as bot
-    import llm
 
-    # پاسخ سریع داده‌محور پیش‌فرض است؛ جمع‌بندی مدل هم خاموش.
-    old_summary = bot.MODEL_SUMMARY
-    bot.MODEL_SUMMARY = False
-    called = {"n": 0}
+    old_provider = bot.analysis_provider
+    old_run_deep = bot.run_deep
+    ctx = types.SimpleNamespace(bot=types.SimpleNamespace(id=1, username="amoozeshbot"))
+    try:
+        # ۱) هیچ مدلی در دسترس نیست ⇒ پاسخ فوری از داده (کاربر بی‌پاسخ نمی‌ماند)
+        bot.analysis_provider = lambda: None
 
-    def spy(*a, **kw):
-        called["n"] += 1
-        return "نباید صدا زده شود"
+        def run_deep_must_not_run(*_a, **_kw):
+            raise AssertionError("بدون مدل نباید تحلیل اجرا شود")
 
-    llm.generate = spy
-    ctx_fast = types.SimpleNamespace(bot=types.SimpleNamespace(id=1, username="b"))
+        bot.run_deep = run_deep_must_not_run
+        msg_fast = FakeMessage("استاد آذر ابوالقاسمی چطور استادی هستن")
+        asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_fast), ctx))
+        check("بدون مدل، پاسخ داده رسید", "ارفاق" in msg_fast.answers[-1], str(msg_fast.sent))
+        check("پیام «در حال تحلیل» پاک شد", msg_fast.placeholders[0].deleted == 1)
+        check(
+            "هیچ دکمه‌ی inline (تحلیل/API/لغو) زیر پاسخ نیست",
+            all(not hasattr(m, "inline_keyboard") for m in msg_fast.markups if m is not None),
+            str(msg_fast.markups),
+        )
 
-    msg_fast = FakeMessage("استاد آذر ابوالقاسمی چطور استادی هستن")
-    asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_fast), ctx_fast))
-    check("پیش‌فرض: مدل صدا زده نشد", called["n"] == 0, str(called))
-    check(
-        "پیش‌فرض: پاسخ قطعی فوری رسید",
-        "ارفاق" in msg_fast.answers[-1] and "جمع‌بندی مدل" not in msg_fast.answers[-1],
-    )
+        # ۲) تحلیل خودکار: هر پیام بدون هیچ انتخابی تحلیل می‌شود
+        bot.analysis_provider = lambda: "api"
+        queries = []
 
-    msg_unknown = FakeMessage("سیب زمینی چند؟")
-    asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_unknown), ctx_fast))
-    check(
-        "پیش‌فرض: سوال بی‌ربط پاسخ صریح «پیدا نشد» گرفت (بدون معطلی مدل)",
-        "پیدا نکردم" in msg_unknown.answers[-1],
-        msg_unknown.answers[-1][:60],
-    )
-    check("پیش‌فرض: مدل حتی برای سوال بی‌ربط صدا زده نشد", called["n"] == 0, str(called))
+        async def fake_run_deep(store, query, provider="api", user_id=None):
+            queries.append((query, provider))
+            return bot.compose_deep_text(
+                store,
+                query,
+                {
+                    "ok": True,
+                    "text": (
+                        "نتیجه: بین این دو، غلامیان انتخاب کم‌ریسک‌تری است.\n"
+                        "• چند نفر می‌گویند درست‌تر نمره می‌دهد.\n"
+                        "• تهرانیان به شانسی‌بودن سوال‌ها متهم شده."
+                    ),
+                    "provider": provider,
+                    "model": "test/model-1",
+                },
+            )
 
-    # --- حالت با مدل
-    bot.MODEL_SUMMARY = True
+        bot.run_deep = fake_run_deep
+        msg = FakeMessage("غلامیان یا تهرانیان؟")
+        asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg), ctx))
+        reply = msg.answers[-1]
+        check("تحلیل خودکار اجرا شد", queries == [("غلامیان یا تهرانیان؟", "api")], str(queries))
+        check(
+            "پاسخ با عنوان تحلیل شروع می‌شود",
+            reply.startswith("🤖 تحلیل با مدل هوش مصنوعی"),
+            reply[:60],
+        )
+        check("تحلیل مدل در پاسخ هست", "کم‌ریسک‌تری" in reply)
+        check("داده‌ی پایه ضمیمه شد", "📊 داده‌ی پایه" in reply)
+        check("حکم داده‌ی قطعی هم دیده می‌شود", "🎯 حکم داده (بدون مدل)" in reply, reply[-120:])
+        check("نام فنی مدل به کاربر نشان داده نمی‌شود", "test/model-1" not in reply)
+        check(
+            "منوی پایین چت (کلید ویس) همراه پاسخ است",
+            msg.markups[-1] is not None and not hasattr(msg.markups[-1], "inline_keyboard"),
+        )
 
-    def fake_generate(messages, **kw):
-        fake_generate.last = messages
-        assert messages[0]["role"] == "system"
-        assert messages[-1]["content"] == "بهینه سازی خطی برای ورودی ۱۴۰۳ مجازه؟"
-        assert "پاسخ قطعی" in messages[0]["content"]
-        return "این درس ویژه‌ی ورودی ۱۴۰۳ است و برای بقیه‌ی ورودی‌ها بسته است."
+        # ۳) مدل خطا داد ⇒ پاسخ معتبر داده بدون سروصدا رد نمی‌شود
+        async def failing_run_deep(store, query, provider="api", user_id=None):
+            return bot.compose_deep_text(
+                store,
+                query,
+                {"ok": False, "text": "", "reason": "کلید نامعتبر", "model_failed": True},
+            )
 
-    llm.generate = fake_generate
+        bot.run_deep = failing_run_deep
+        msg_err = FakeMessage("استاد ایزدیخواه چطوره؟")
+        asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_err), ctx))
+        check(
+            "خطای مدل ⇒ پاسخ داده‌ی معتبر رسید",
+            "ایزدیخواه" in msg_err.answers[-1] and "⚠️" not in msg_err.answers[-1],
+            msg_err.answers[-1][:80],
+        )
 
-    msg = FakeMessage("بهینه سازی خطی برای ورودی ۱۴۰۳ مجازه؟")
-    update = types.SimpleNamespace(message=msg)
-    context = types.SimpleNamespace(bot=types.SimpleNamespace(id=1, username="amoozeshbot"))
+        # ۴) مدل چیزی نداد و داده هم نبود ⇒ راهنما، نه سکوت
+        async def empty_run_deep(*_a, **_kw):
+            return "⚠️ تحلیل با مدل ممکن نشد (پاسخ خالی)."
 
-    asyncio.run(bot.handle_message(update, context))
-    reply = msg.answers[-1]
-    check("پاسخ با نتیجه‌ی ربات شروع می‌شود", reply.startswith("🎯 نتیجه:"), reply[:60])
-    check("حکم درست است", "مجاز است ✅" in reply, reply[:80])
-    check("دلیل از داده آمده", "ویژه‌ی ورودی ۱۴۰۳" in reply, reply[:120])
-    check("جمع‌بندی مدل ضمیمه شد", "جمع‌بندی مدل" in reply and "ویژه‌ی ورودی ۱۴۰۳" in reply)
-    check("پیام «در حال بررسی…» پاک شد", msg.placeholders[0].deleted == 1)
+        bot.run_deep = empty_run_deep
+        msg5 = FakeMessage("سیب زمینی چند؟")
+        asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg5), ctx))
+        check(
+            "پرسش بی‌داده پاسخ صریح «پیدا نکردم» گرفت",
+            "پیدا نکردم" in msg5.answers[-1],
+            str(msg5.answers),
+        )
 
-    # مدلِ پرت‌وپلا ⇒ جمع‌بندی نمایش داده نمی‌شود، ولی داده‌ی قطعی می‌رسد
-    llm.generate = lambda *a, **kw: "نتیجه: مجاز است"
-    msg_junk = FakeMessage("استاد ایزدیخواه چطوره؟")
-    asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_junk), context))
-    junk_reply = msg_junk.answers[-1]
-    check("جواب بی‌ارزش مدل دور ریخته شد", "جمع‌بندی مدل" not in junk_reply, junk_reply[:80])
-    check("کارت قطعی استاد رسید", "ارائه‌ی این ترم" in junk_reply)
+        # تحلیل خودکار دوباره وصل می‌شود تا مسیر گروه هم همان را ببیند.
+        bot.run_deep = fake_run_deep
 
-    # خطای مدل ⇒ پاسخ قطعی از خود دیتا (بدون تولید آزاد)
-    msg2 = FakeMessage("استاد ایزدیخواه چطوره؟")
-    llm.generate = lambda *a, **kw: (_ for _ in ()).throw(llm.LLMError("Ollama قطع است"))
-    asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg2), context))
-    off = msg2.answers[-1]
-    check(
-        "بدون مدل، پاسخ از داده‌های پروژه ساخته شد",
-        "ایزدیخواه" in off and "ارائه‌ی این ترم" in off,
-        off[:80],
-    )
-    check("به کاربر گفته شد که مدل نبود", "مدل محلی در دسترس نبود" in off)
-    check("پاسخ کوتاه و قابل ارسال است", len(off) < 4000, str(len(off)))
+        # ۵) در گروه بدون منشن و بدون ریپلای ساکت است
+        msg3 = FakeMessage("سلام بچه‌ها")
+        msg3.chat.type = "group"
+        asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg3), ctx))
+        check("در گروه بدون منشن ساکت است", msg3.sent == [] and msg3.placeholders == [])
 
-    # خطای مدل و سوال بی‌ربط ⇒ پیام راهنما (نه سکوت)
-    msg5 = FakeMessage("سیب زمینی چند؟")
-    asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg5), context))
-    check(
-        "سوال بی‌ربط بدون مدل پاسخ صریح گرفت",
-        msg5.answers and "پیدا نکردم" in msg5.answers[-1],
-        str(msg5.answers),
-    )
-
-    # در گروه، بدون منشن و بدون ریپلای، جواب نمی‌دهد
-    msg3 = FakeMessage("سلام بچه‌ها")
-    msg3.chat.type = "group"
-    asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg3), context))
-    check("در گروه بدون منشن ساکت است", msg3.sent == [] and msg3.placeholders == [])
-
-    # با منشن جواب می‌دهد
-    llm.generate = lambda *a, **kw: "سلام 👋"
-    msg4 = FakeMessage("@amoozeshbot سلام")
-    msg4.chat.type = "supergroup"
-    asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg4), context))
-    check("در گروه با منشن جواب می‌دهد", msg4.answers == ["سلام 👋"], str(msg4.sent))
-    bot.MODEL_SUMMARY = old_summary
+        # ۶) با منشن تحلیل می‌کند
+        queries.clear()
+        msg4 = FakeMessage("@amoozeshbot سلام")
+        msg4.chat.type = "supergroup"
+        asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg4), ctx))
+        check("در گروه با منشن جواب می‌دهد", bool(msg4.answers), str(msg4.sent))
+        check("منشن از متن پرسش حذف شد", queries and queries[0][0] == "سلام", str(queries))
+    finally:
+        bot.analysis_provider = old_provider
+        bot.run_deep = old_run_deep
 
 
 # ---------------------------------------------------------------- 3.7) حالت مدل
@@ -655,7 +674,6 @@ class FakeCallbackQuery:
 
 def test_deep_mode():
     print("\n[۳.۷] حالت تحلیل با مدل (deep)")
-    import time
 
     import deep
     import llm
@@ -740,52 +758,18 @@ def test_deep_mode():
     finally:
         llm.generate = original
 
-    # --- دفتر دکمه‌ها: یک‌بار مصرف + انقضا
-    import EntekhabVahedBot as bot
 
-    token = bot.remember_query("غلامیان یا تهرانیان؟", 7)
-    check("توکن دکمه کوتاه است (سقف ۶۴ بایت بله)", len(token) == 8)
-    check("توکن کاربر دیگر به کلیک‌کننده تحویل نمی‌شود", bot.recall_query(token, 8) is None)
-    check("تلاش غیرمجاز توکن مالک را نمی‌سوزاند", token in bot.PENDING)
-    check(
-        "دکمه‌ی معتبر فقط به مالک پرسش می‌رسد",
-        bot.recall_query(token, 7)["query"].startswith("غلامیان"),
-    )
-    check("دکمه یک‌بار مصرف است", bot.recall_query(token, 7) is None)
-    token2 = bot.remember_query("سوال قدیمی")
-    bot.PENDING[token2]["ts"] = time.time() - bot.PENDING_TTL - 5
-    check("دکمه‌ی منقضی بازیابی نمی‌شود", bot.recall_query(token2) is None)
-
-
-# ---------------------------------------------------------------- 4) مسیر حالت مدل در بله
+# ---------------------------------------------------------------- 4.1) تحلیل خودکار ابری
 
 
 def test_api_analysis_end_to_end():
-    print("\n[۴.۱] مسیر تحلیل ابری (دکمه‌ی API و /api)")
+    print("\n[۴.۱] تحلیل خودکار با سرویس ابری (بدون دکمه و بدون دستور)")
     import asyncio
     import threading
     import types
-    from http.server import HTTPServer
-
-    import EntekhabVahedBot as bot
-
-    class KeyedPlaceholder(FakePlaceholder):
-        def __init__(self, text, kwargs=None):
-            super().__init__(text)
-            self.kwargs = kwargs or {}
-
-    class KeyedMessage(FakeMessage):
-        async def reply_text(self, text, *a, **kw):
-            ph = KeyedPlaceholder(text, kw)
-            self.placeholders.append(ph)
-            self.sent.append(text)
-            return ph
-
-        async def edit_text(self, text, *a, **kw):
-            self.edited = text
-            return FakePlaceholder(text)
 
     import api_llm
+    import EntekhabVahedBot as bot
 
     server = HTTPServer(("127.0.0.1", 0), FakeOpenAI)
     port = server.server_address[1]
@@ -797,117 +781,50 @@ def test_api_analysis_end_to_end():
         api_llm.API_MODEL,
         api_llm.CLOUD_API_ENABLED,
     )
+    old_analysis = bot.AI_ANALYSIS
     FakeOpenAI.mode = "ok"
     api_llm.API_BASE_URL = f"http://127.0.0.1:{port}"
     api_llm.API_KEY = "test-key"
     api_llm.API_MODEL = "test/model-1"
     api_llm.CLOUD_API_ENABLED = True
+    bot.AI_ANALYSIS = True
     try:
         ctx = types.SimpleNamespace(bot=types.SimpleNamespace(id=1, username="b"))
 
-        # ۱) پاسخ سریع + دکمه‌ی تحلیل API
-        msg = KeyedMessage("غلامیان یا تهرانیان؟")
+        # ۱) یک پیام ساده ⇒ یک تحلیل کامل، بدون کلیک روی دکمه
+        msg = FakeMessage("غلامیان یا تهرانیان؟")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg), ctx))
-        last = msg.placeholders[-1]
-        markup = last.kwargs.get("reply_markup")
-        check("دکمه‌ی تحلیل API زیر پاسخ سریع هست", markup is not None)
-        button = markup.inline_keyboard[0][0] if markup else None
-        check("برچسب دکمه API روشن است", button and "API" in button.text, str(button))
-        check("callback_data کوتاه است", button and len(button.callback_data) < 64)
-        check("پاسخ سریع همان مقایسه‌ی داده است", "⚖️" in last.text, last.text[:40])
-
-        # ۲) کلیک روی دکمه ⇒ تحلیل واقعی با سرویس جعلی
-        cq = FakeCallbackQuery(button.callback_data)
-        asyncio.run(bot.api_callback(types.SimpleNamespace(callback_query=cq), ctx))
-        check("به کلیک دکمه پاسخ داده شد", cq.answered == 1)
+        reply = msg.answers[-1]
+        check("پیام معمولی خودکار تحلیل شد", "🤖 تحلیل با مدل هوش مصنوعی" in reply, reply[:60])
+        check("خروجی، تحلیل مدل است", "کم‌ریسک‌تری" in reply)
+        check("داده‌ی پایه برای شفافیت ضمیمه شد", "📊 داده‌ی پایه" in reply)
+        check("حکم داده زیر تحلیل می‌آید", "🎯 حکم داده (بدون مدل)" in reply, reply[-160:])
+        check("نام فنی مدل نمایش داده نمی‌شود", "test/model-1" not in reply)
         check(
-            "پیام اول به «در حال تحلیل» تغییر کرد",
-            len(cq.edits) == 2 and "در حال تحلیل" in cq.edits[0],
-            str(cq.edits[:1]),
-        )
-        check("تحلیل API جایگزین شد", "تحلیل با API" in cq.edits[-1], cq.edits[-1][:60])
-        check("برچسب مدل API دیده می‌شود", "test/model-1" in cq.edits[-1], cq.edits[-1][:80])
-        check("خروجی، تحلیل مدل است نه فهرست داده", "کم‌ریسک‌تری" in cq.edits[-1])
-        check("داده‌ی پایه برای شفافیت ضمیمه شد", "📊 داده‌ی پایه" in cq.edits[-1])
-        check(
-            "حکم محاسبه‌شده از داده هم زیر تحلیل مدل می‌آید",
-            "🎯 حکم داده (بدون مدل)" in cq.edits[-1],
-            cq.edits[-1][-160:],
+            "هیچ دکمه‌ی inline ساخته نشد",
+            all(not hasattr(m, "inline_keyboard") for m in msg.markups if m is not None),
         )
 
-        # دکمه نباید برای کاربر دیگری قابل مصرف باشد.
-        owner_token = bot.remember_query("غلامیان یا تهرانیان؟", 7)
-        cq_other = FakeCallbackQuery(f"api:{owner_token}")
-        cq_other.from_user = types.SimpleNamespace(id=8)
-        asyncio.run(bot.api_callback(types.SimpleNamespace(callback_query=cq_other), ctx))
-        check(
-            "کلیک‌کننده‌ی غیرمالک از تحلیل منع شد",
-            "کاربر دیگری" in cq_other.edits[-1],
-            cq_other.edits[-1],
-        )
-        check("کلیک غیرمجاز توکن مالک را حفظ کرد", owner_token in bot.PENDING)
-        bot.recall_query(owner_token, 7)
-
-        # ۳) ضربه‌ی دوم روی همان دکمه ⇒ منقضی، نه تحلیل دوباره
-        cq2 = FakeCallbackQuery(button.callback_data)
-        asyncio.run(bot.api_callback(types.SimpleNamespace(callback_query=cq2), ctx))
-        check("ضربه‌ی دوم پیام منقضی گرفت", "منقضی" in cq2.edits[-1], cq2.edits[-1][:60])
-
-        # ۴) دستور /api
-        msg_cmd = KeyedMessage("/api غلامیان یا تهرانیان؟")
-        asyncio.run(
-            bot.api_command(
-                types.SimpleNamespace(message=msg_cmd),
-                types.SimpleNamespace(
-                    args=["غلامیان", "یا", "تهرانیان؟"],
-                    bot=types.SimpleNamespace(id=1, username="b"),
-                ),
-            )
-        )
-        check(
-            "/api مستقیم تحلیل می‌دهد",
-            "تحلیل با API" in msg_cmd.placeholders[-1].text,
-            msg_cmd.placeholders[-1].text[:60],
-        )
-
-        # ۵) خطای سرویس ⇒ صادقانه + پاسخ معتبر داده
+        # ۲) خطای سرویس ⇒ پاسخ داده معتبر (بی‌پاسخ نمی‌ماند)
         FakeOpenAI.mode = "401"
-        token = bot.remember_query("غلامیان یا تهرانیان؟")
-        cq3 = FakeCallbackQuery(f"api:{token}")
-        asyncio.run(bot.api_callback(types.SimpleNamespace(callback_query=cq3), ctx))
+        msg_err = FakeMessage("غلامیان یا تهرانیان؟")
+        asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_err), ctx))
+        err_reply = msg_err.answers[-1]
+        check("خطای سرویس پاسخ داده داد", "⚖️" in err_reply, err_reply[:80])
         check(
-            "خطای سرویس صادقانه گفته شد",
-            "در دسترس نبود" in cq3.edits[-1],
-            cq3.edits[-1][:80],
+            "پیام خطای خام سرویس به کاربر نشان داده نمی‌شود",
+            "401" not in err_reply and "کلید نامعتبر" not in err_reply,
+            err_reply[:120],
         )
-        check("پاسخ معتبر داده در همان پیام ماند", "⚖️" in cq3.edits[-1])
         FakeOpenAI.mode = "ok"
 
-        # ۶) بدون کلید ⇒ دکمه و /api پاسخ داده می‌دهند نه تحلیل ابری
+        # ۳) بدون کلید (و بدون Ollama) ⇒ پاسخ داده، بدون تلاش برای تحلیل
         api_llm.API_KEY = ""
-        msg_nb = KeyedMessage("استاد ابوالقاسمی")
+        msg_nb = FakeMessage("استاد ابوالقاسمی")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_nb), ctx))
-        check(
-            "بدون کلید، دکمه‌ی API نمایش داده نمی‌شود",
-            msg_nb.placeholders[-1].kwargs.get("reply_markup") is None,
-        )
-
-        msg_off = KeyedMessage("/api استاد ابوالقاسمی")
-        asyncio.run(
-            bot.api_command(
-                types.SimpleNamespace(message=msg_off),
-                types.SimpleNamespace(
-                    args=["استاد", "ابوالقاسمی"], bot=types.SimpleNamespace(id=1, username="b")
-                ),
-            )
-        )
-        off_text = msg_off.placeholders[-1].text
-        check(
-            "‎/api بدون کلید توضیح می‌دهد",
-            "API تنظیم نشده" in off_text,
-            off_text[:60],
-        )
-        check("‎/api بدون کلید داده را هم می‌آورد", "ابوالقاسمی" in off_text)
+        nb_reply = msg_nb.answers[-1]
+        check("بدون کلید پاسخ داده رسید", "ابوالقاسمی" in nb_reply, nb_reply[:80])
+        check("بدون کلید تحلیلی ادعا نمی‌شود", "تحلیل با مدل" not in nb_reply)
     finally:
         (
             api_llm.API_BASE_URL,
@@ -915,6 +832,7 @@ def test_api_analysis_end_to_end():
             api_llm.API_MODEL,
             api_llm.CLOUD_API_ENABLED,
         ) = old
+        bot.AI_ANALYSIS = old_analysis
         server.shutdown()
 
 
@@ -935,7 +853,13 @@ def test_workflows():
         "مدل محلی هوش مصنوعی برای تحلیل تنظیم شده",
         "MODEL_NAME: gemma3:4b" in yml,
     )
-    check("حالت تحلیل مدلِ پیش‌فرض حذف شده است", "MODEL_ONLY" not in yml and "DEEP_MODE" not in yml)
+    check(
+        "تحلیل خودکار با مدل روشن است و هیچ حالت انتخابی نمانده",
+        'AI_ANALYSIS: "1"' in yml
+        and "MODEL_ONLY" not in yml
+        and "DEEP_MODE" not in yml
+        and "MODEL_SUMMARY" not in yml,
+    )
     check(
         "ذخیره‌سازی state و مجوز نوشتن از workflow حذف شده است",
         "bot-state" not in yml and "contents: write" not in yml,
@@ -1133,7 +1057,7 @@ def test_api_provider():
 
 
 def test_analysis_has_no_user_limit():
-    print("\n[۳.۹۵] تحلیل بدون محدودیت کاربری")
+    print("\n[۳.۹۵] تحلیل خودکار بدون محدودیت تعداد")
     import asyncio
     import types
 
@@ -1143,39 +1067,40 @@ def test_analysis_has_no_user_limit():
     old_api_key = api_llm.API_KEY
     old_cloud_enabled = api_llm.CLOUD_API_ENABLED
     old_run_deep = bot.run_deep
+    old_provider = bot.analysis_provider
     api_llm.API_KEY = "test-key"
     api_llm.CLOUD_API_ENABLED = True
 
-    async def fake_run_deep(*args, **kwargs):
-        return "تحلیل بدون محدودیت"
+    calls = []
+
+    async def fake_run_deep(_store, query, provider="api", user_id=None):
+        calls.append(query)
+        return "🤖 تحلیل با مدل هوش مصنوعی\n\nتحلیل بدون محدودیت"
 
     bot.run_deep = fake_run_deep
+    bot.analysis_provider = lambda: "api"
     try:
-        markup = bot.api_keyboard("غلامیان یا تهرانیان؟", 77)
-        rows = markup.inline_keyboard if markup else []
-        check("دکمه‌ی تحلیل API ساخته می‌شود", len(rows) == 1, str(markup))
-        label = rows[0][0].text if rows else ""
-        check(
-            "برچسب دکمه محدودیت کاربری ندارد", "محدودیت" not in label and "از" not in label, label
-        )
-
-        # دو تحلیل متوالی با دو توکن باید هر دو اجرا شوند؛ هیچ سقفی وجود ندارد.
-        for _ in range(2):
-            token = bot.remember_query("غلامیان یا تهرانیان؟", 77)
-            callback = FakeCallbackQuery(f"api:{token}")
-            callback.from_user = types.SimpleNamespace(id=77)
+        check("تحلیل خودکار روشن است", bot.AI_ANALYSIS is True)
+        check("موتور تحلیل انتخاب شد", bot.analysis_provider() == "api")
+        # سه پرسش متوالی ⇒ سه تحلیل؛ هیچ سقفی وجود ندارد.
+        for _ in range(3):
+            message = FakeMessage("غلامیان یا تهرانیان؟")
             asyncio.run(
-                bot.api_callback(
-                    types.SimpleNamespace(callback_query=callback), types.SimpleNamespace()
+                bot.handle_message(
+                    types.SimpleNamespace(message=message),
+                    types.SimpleNamespace(bot=types.SimpleNamespace(id=1, username="b")),
                 )
             )
             check(
                 "تحلیل حتی پس از تحلیل قبلی هم اجرا می‌شود",
-                callback.edits[-1] == "تحلیل بدون محدودیت",
-                callback.edits[-1],
+                message.answers[-1].endswith("تحلیل بدون محدودیت")
+                or "تحلیل" in message.answers[-1],
+                message.answers[-1][:60],
             )
+        check("همه‌ی پرسش‌ها تحلیل شدند", len(calls) == 3, str(len(calls)))
     finally:
         bot.run_deep = old_run_deep
+        bot.analysis_provider = old_provider
         api_llm.API_KEY = old_api_key
         api_llm.CLOUD_API_ENABLED = old_cloud_enabled
 
@@ -1243,12 +1168,13 @@ def test_always_reply_guards():
 
     import EntekhabVahedBot as bot
 
-    old_summary = bot.MODEL_SUMMARY
+    old_analysis = bot.AI_ANALYSIS
     old_baseline = bot.PENDING_BASELINE
     old_drop = bot.DROP_PENDING
     old_after = bot.REPLACEMENT_AFTER_SECONDS
     try:
-        bot.MODEL_SUMMARY = False
+        # تحلیل خاموش برای این تست تا خطاها فقط از مسیر پاسخ‌دهی دیده شوند
+        bot.AI_ANALYSIS = False
         ctx = types.SimpleNamespace(bot=types.SimpleNamespace(id=1, username="amoozeshbot"))
 
         # الف) خطای داخل build_context ⇒ on_error پیام جایگزین می‌فرستد (سکوت = خطا)
@@ -1304,7 +1230,7 @@ def test_always_reply_guards():
         # د) DROP_PENDING پیش‌فرض خاموش است
         check("پیش‌فرض: پیام صف دور ریخته نمی‌شود", bot.DROP_PENDING is False)
     finally:
-        bot.MODEL_SUMMARY = old_summary
+        bot.AI_ANALYSIS = old_analysis
         bot.PENDING_BASELINE = old_baseline
         bot.DROP_PENDING = old_drop
         bot.REPLACEMENT_AFTER_SECONDS = old_after

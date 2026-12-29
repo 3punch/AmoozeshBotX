@@ -58,62 +58,111 @@ def _context() -> SimpleNamespace:
     )
 
 
-def test_regular_message_gets_fast_data_answer(monkeypatch) -> None:
-    """پیش‌فرض: هر پرسش عادی بلافاصله از داده پاسخ می‌گیرد؛ بدون تحلیل مدل."""
-    calls: list[str] = []
+def test_regular_message_is_analyzed_automatically(monkeypatch) -> None:
+    """هر پیام عادی خودکار با مدل تحلیل می‌شود؛ هیچ دکمه/گزینه‌ای در کار نیست."""
+    analyzed: list[tuple[str, str]] = []
 
-    def fake_answer(_store, query: str) -> str:
-        calls.append(query)
-        return "🎯 نتیجه: غلامیان انتخاب کم‌ریسک‌تری است."
+    async def fake_run_deep(_store, query, provider="api", user_id=None):
+        analyzed.append((query, provider))
+        return "🤖 تحلیل با مدل هوش مصنوعی\n\nغلامیان کم‌ریسک‌تر است."
 
-    monkeypatch.setattr(bot.fallback, "answer", fake_answer)
+    monkeypatch.setattr(bot, "analysis_provider", lambda: "api")
+    monkeypatch.setattr(bot, "run_deep", fake_run_deep)
+    monkeypatch.setattr(bot.fallback, "answer", lambda _store, _q: "🎯 پاسخ داده")
     message = _Message("یک پرسش عادی")
 
     asyncio.run(bot._handle_message_inner(SimpleNamespace(message=message), _context()))
 
-    assert calls == ["یک پرسش عادی"]
-    assert "نتیجه: غلامیان" in message.sent[-1]
-    assert "تحلیل دقیق تر با مدل هوش مصنوعی" not in message.sent[-1]
+    assert analyzed == [("یک پرسش عادی", "api")]
+    assert "غلامیان کم‌ریسک‌تر است" in message.sent[-1]
+    # هیچ دکمه‌ی inline (تحلیل/API/لغو) زیر پاسخ نمی‌آید.
+    assert message.markups[-1] is not None  # فقط منوی پایین چت (کلید ویس)
+    assert not hasattr(message.markups[-1], "inline_keyboard")
 
 
-def test_data_answer_offers_api_button_when_key_is_set(monkeypatch) -> None:
+def test_analysis_uses_cloud_api_when_key_is_configured(monkeypatch) -> None:
+    monkeypatch.setattr(bot.api_llm, "enabled", lambda: True)
+    monkeypatch.setattr(bot.llm, "server_reachable", lambda **_kwargs: False)
+    assert bot.analysis_provider() == "api"
+
+
+def test_analysis_falls_back_to_local_model(monkeypatch) -> None:
+    monkeypatch.setattr(bot, "AI_ANALYSIS", True)
+    monkeypatch.setattr(bot.api_llm, "enabled", lambda: False)
+    monkeypatch.setattr(bot.llm, "server_reachable", lambda **_kwargs: True)
+
+    assert bot.analysis_provider() == "local"
+
+
+def test_analysis_can_be_disabled_for_debugging(monkeypatch) -> None:
+    monkeypatch.setattr(bot, "AI_ANALYSIS", False)
+    monkeypatch.setattr(bot.api_llm, "enabled", lambda: True)
+
+    assert bot.analysis_provider() is None
+
+
+def test_data_answer_is_sent_when_no_model_is_available(monkeypatch) -> None:
+    monkeypatch.setattr(bot, "analysis_provider", lambda: None)
     monkeypatch.setattr(bot.fallback, "answer", lambda _store, _q: "🎯 پاسخ داده")
-    monkeypatch.setattr(bot, "can_offer_api", lambda: True)
-    message = _Message("غلامیان یا تهرانیان؟")
 
-    asyncio.run(bot._handle_message_inner(SimpleNamespace(message=message), _context()))
+    def run_deep_must_not_run(*_args, **_kwargs):
+        raise AssertionError("run_deep must not be called without a model")
 
-    markup = message.markups[-1]
-    assert markup is not None
-    button = markup.inline_keyboard[0][0]
-    assert button.text == bot.API_BUTTON
-    assert button.callback_data.startswith("api:")
-    assert len(button.callback_data) < 64
-
-
-def test_data_answer_without_api_key_has_no_button(monkeypatch) -> None:
-    monkeypatch.setattr(bot.fallback, "answer", lambda _store, _q: "🎯 پاسخ داده")
-    monkeypatch.setattr(bot, "can_offer_api", lambda: False)
+    monkeypatch.setattr(bot, "run_deep", run_deep_must_not_run)
     message = _Message("استاد ابوالقاسمی")
 
     asyncio.run(bot._handle_message_inner(SimpleNamespace(message=message), _context()))
 
-    assert message.markups[-1] is None
+    assert message.sent[-1] == "🎯 پاسخ داده"
 
 
-def test_unknown_question_shows_greeting_without_button(monkeypatch) -> None:
+def test_unknown_question_shows_greeting_when_model_gives_nothing(monkeypatch) -> None:
+    monkeypatch.setattr(bot, "analysis_provider", lambda: "api")
     monkeypatch.setattr(bot.fallback, "answer", lambda _store, _q: None)
+
+    async def fake_run_deep(*_args, **_kwargs):
+        return "⚠️ تحلیل با مدل ممکن نشد (timeout)."
+
+    monkeypatch.setattr(bot, "run_deep", fake_run_deep)
     message = _Message("سیب زمینی چند؟")
 
     asyncio.run(bot._handle_message_inner(SimpleNamespace(message=message), _context()))
 
-    assert message.markups[-1] is None
     assert message.sent[-1].startswith("سلام")
 
 
-def test_voice_reply_sent_when_enabled(monkeypatch) -> None:
+def test_professor_question_reacts_to_the_message(monkeypatch) -> None:
+    """واکنش باید از مسیر واقعی بازو ثبت شود (پیام، نه آبجکت Update)."""
+    monkeypatch.setattr(bot, "analysis_provider", lambda: "api")
+
+    async def fake_run_deep(*_args, **_kwargs):
+        return "🤖 تحلیل با مدل هوش مصنوعی\n\nپاسخ"
+
+    monkeypatch.setattr(bot, "run_deep", fake_run_deep)
     monkeypatch.setattr(bot.fallback, "answer", lambda _store, _q: "🎯 پاسخ داده")
-    monkeypatch.setattr(bot, "can_offer_api", lambda: False)
+    monkeypatch.setattr(bot.reactions, "reaction_for_query", lambda *_args: "👍")
+
+    reactions_sent: list[tuple[int, int, list[str]]] = []
+
+    class _ReactionBot(SimpleNamespace):
+        async def set_message_reaction(self, chat_id, message_id, reaction, **_kwargs):
+            reactions_sent.append((chat_id, message_id, reaction))
+            return True
+
+    context = _context()
+    context.bot = _ReactionBot(username="amoozeshbot", id=99)
+    message = _Message("استاد غلامیان")
+    message.message_id = 555
+    message.chat_id = 100
+
+    asyncio.run(bot._handle_message_inner(SimpleNamespace(message=message), context))
+
+    assert reactions_sent == [(100, 555, ["👍"])]
+
+
+def test_voice_reply_sent_when_enabled(monkeypatch) -> None:
+    monkeypatch.setattr(bot, "analysis_provider", lambda: None)
+    monkeypatch.setattr(bot.fallback, "answer", lambda _store, _q: "🎯 پاسخ داده")
 
     async def fake_synthesize(_text: str):
         return b"ogg-bytes", "voice"
@@ -131,8 +180,8 @@ def test_voice_reply_sent_when_enabled(monkeypatch) -> None:
 
 
 def test_voice_reply_not_sent_when_disabled(monkeypatch) -> None:
+    monkeypatch.setattr(bot, "analysis_provider", lambda: None)
     monkeypatch.setattr(bot.fallback, "answer", lambda _store, _q: "🎯 پاسخ داده")
-    monkeypatch.setattr(bot, "can_offer_api", lambda: False)
 
     def synthesize_must_not_run(*_args, **_kwargs):
         raise AssertionError("voice must not be synthesized when toggle is off")
@@ -145,6 +194,18 @@ def test_voice_reply_not_sent_when_disabled(monkeypatch) -> None:
     asyncio.run(bot._handle_message_inner(SimpleNamespace(message=message), context))
 
     assert message.voices == [] and message.audios == []
+
+
+def test_private_answer_carries_voice_keyboard(monkeypatch) -> None:
+    """منوی «🔊 پاسخ صوتی» همراه هر پاسخ خصوصی می‌آید تا دیده شود."""
+    monkeypatch.setattr(bot, "analysis_provider", lambda: None)
+    monkeypatch.setattr(bot.fallback, "answer", lambda _store, _q: "🎯 پاسخ داده")
+    message = _Message("استاد غلامیان")
+
+    asyncio.run(bot._handle_message_inner(SimpleNamespace(message=message), _context()))
+
+    markup = message.markups[-1]
+    assert markup.keyboard[0][0].text == bot.VOICE_BUTTON
 
 
 def test_polling_restarts_after_unexpected_clean_exit(monkeypatch) -> None:

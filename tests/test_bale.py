@@ -283,3 +283,77 @@ def test_bot_react_uses_balebot_reaction_method() -> None:
             "reaction": [{"type": "emoji", "emoji": "🤣"}],
         }
     ]
+
+
+def test_reaction_falls_back_to_plain_string_payload() -> None:
+    """اگر بله شکل تایپ‌دار را رد کند، شکل رشته‌ای امتحان می‌شود."""
+
+    class PickyClient(FakeClient):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls: list[dict[str, Any]] = []
+
+        async def _request(self, method: str, **params: Any) -> Any:
+            self.calls.append({"method": method, **params})
+            if isinstance(params.get("reaction"), list) and isinstance(
+                (params["reaction"] or [None])[0], dict
+            ):
+                raise ValueError("REACTION_INVALID")
+            return True
+
+    import asyncio
+
+    client = PickyClient()
+    bot = BaleBot(client)  # type: ignore[arg-type]
+
+    assert asyncio.run(bot.set_message_reaction(100, 9, ["👍"])) is True
+    assert [call["reaction"] for call in client.calls] == [
+        [{"type": "emoji", "emoji": "👍"}],
+        ["👍"],
+    ]
+
+
+def test_reaction_errors_are_propagated_when_every_shape_fails() -> None:
+    """اگر همه‌ی شکل‌ها رد شوند، خطا بالا می‌رود تا در لاگ دلیل دیده شود."""
+
+    class BrokenClient(FakeClient):
+        async def _request(self, method: str, **params: Any) -> Any:
+            raise ValueError("REACTION_FORBIDDEN")
+
+    import asyncio
+
+    import pytest
+
+    bot = BaleBot(BrokenClient())  # type: ignore[arg-type]
+
+    with pytest.raises(ValueError, match="REACTION_FORBIDDEN"):
+        asyncio.run(bot.set_message_reaction(100, 9, ["👍"]))
+
+
+def test_voice_command_toggles_voice_reply(monkeypatch) -> None:
+    """دستور /voice همان کلید منو را روشن/خاموش می‌کند."""
+    import asyncio
+    from types import SimpleNamespace
+
+    import EntekhabVahedBot as bot_module
+
+    monkeypatch.setattr(bot_module.voice, "available", lambda: True)
+    monkeypatch.setattr(bot_module, "quick_action_keyboard", lambda _type=None: None)
+
+    context = SimpleNamespace(user_data={}, args=[], bot=SimpleNamespace(id=1, username="b"))
+    message = SimpleNamespace(text="/voice", chat=SimpleNamespace(type="private", id=5), sent=[])
+
+    async def reply_text(text, **kwargs):
+        message.sent.append(text)
+        return SimpleNamespace(delete=None)
+
+    message.reply_text = reply_text
+    update = SimpleNamespace(message=message)
+
+    asyncio.run(bot_module.voice_command(update, context))
+    assert context.user_data[bot_module.VOICE_KEY] is True
+    assert "روشن شد" in message.sent[-1]
+
+    asyncio.run(bot_module.voice_command(update, context))
+    assert context.user_data[bot_module.VOICE_KEY] is False
+    assert "خاموش شد" in message.sent[-1]

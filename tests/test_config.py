@@ -45,13 +45,19 @@ def test_blank_token_is_rejected(monkeypatch):
 def test_runtime_tuning_is_read_from_environment(monkeypatch):
     monkeypatch.setenv("BALE_BOT_TOKEN", "123:abc")
     monkeypatch.setenv("MAX_PROF_BLOCK_CHARS", "700")
-    monkeypatch.setenv("PENDING_TTL", "120")
-    monkeypatch.setenv("PENDING_MAX", "50")
+    monkeypatch.setenv("AI_ANALYSIS", "0")
     monkeypatch.setenv("LOG_LEVEL", "debug")
 
     settings = load_settings()
 
     assert settings.retrieval.max_prof_block_chars == 700
-    assert settings.runtime.pending_ttl == 120
-    assert settings.runtime.pending_max == 50
+    assert settings.runtime.ai_analysis is False
     assert settings.log_level == "DEBUG"
+
+
+def test_ai_analysis_is_on_by_default(monkeypatch):
+    """تحلیل خودکار با مدل پیش‌فرض روشن است؛ کاربر گزینه‌ای نمی‌بیند."""
+    monkeypatch.setenv("BALE_BOT_TOKEN", "123:abc")
+    monkeypatch.delenv("AI_ANALYSIS", raising=False)
+
+    assert load_settings().runtime.ai_analysis is True

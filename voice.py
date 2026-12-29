@@ -126,11 +126,13 @@ async def _synthesize_mp3(spoken: str) -> bytes:
     return b"".join(chunks)
 
 
-async def synthesize(text: str) -> tuple[bytes, str] | None:
-    """متن را به صدا تبدیل می‌کند و ``(داده, نوع)`` برمی‌گرداند.
+async def synthesize(text: str) -> tuple[bytes, str] | tuple[bytes, str, bytes] | None:
+    """متن را به صدا تبدیل می‌کند و ``(داده, نوع[, فایل پشتیبان])`` برمی‌گرداند.
 
     نوع ``"voice"`` یعنی OGG/Opus برای ``sendVoice`` و ``"audio"`` یعنی MP3
-    برای ``sendAudio``. اگر متن قابل خواندن نبود یا سرویس خطا داد، ``None``.
+    برای ``sendAudio``. در حالت ``"voice"``، MP3 هم به‌عنوان فایل پشتیبان
+    برمی‌گردد تا اگر بله پیام صوتی را نپذیرفت، همان صدا به‌صورت فایل صوتی برود.
+    اگر متن قابل خواندن نبود یا سرویس خطا داد، ``None``.
     """
     if not available():
         return None
@@ -146,5 +148,5 @@ async def synthesize(text: str) -> tuple[bytes, str] | None:
         return None
     ogg = await asyncio.to_thread(_to_ogg_opus, mp3)
     if ogg:
-        return ogg, "voice"
+        return ogg, "voice", mp3
     return mp3, "audio"
