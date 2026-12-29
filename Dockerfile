@@ -13,7 +13,6 @@ RUN python -m pip install --upgrade pip \
     && python -m pip install -r requirements.txt \
     && groupadd --system bot \
     && useradd --system --gid bot --create-home bot \
-    && mkdir -p /app/.state \
     && chown -R bot:bot /app
 
 # Production entry point, Bale adapter and all response/retrieval modules.

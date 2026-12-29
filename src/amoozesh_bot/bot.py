@@ -58,7 +58,18 @@ class AmoozeshBot:
     async def _runtime(self) -> Any:
         """وارد کردن هندلرهای اجرایی فقط هنگام اجرا (بدون چرخه‌ی import)."""
         runtime = importlib.import_module("EntekhabVahedBot")
-        runtime.STORE = self.store  # type: ignore[attr-defined]
+        # تنظیمات package باید همان مسیر اجرایی اسکریپت را هم کنترل کند.
+        runtime_values = {
+            "STORE": self.store,
+            "RUN_DURATION_MINUTES": self.settings.runtime.run_duration_minutes,
+            "MODEL_SUMMARY": self.settings.runtime.model_summary,
+            "MODEL_ONLY": self.settings.runtime.model_only,
+            "DEEP_ENABLED": self.settings.runtime.deep_enabled,
+            "PENDING_TTL": self.settings.runtime.pending_ttl,
+            "PENDING_MAX": self.settings.runtime.pending_max,
+        }
+        for name, value in runtime_values.items():
+            setattr(runtime, name, value)
         return runtime
 
     async def _handle_update(self, update: UpdateWrapper, context: BaleContext) -> None:
