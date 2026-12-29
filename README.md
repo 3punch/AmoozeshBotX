@@ -6,10 +6,14 @@ retryهای polling حفظ شده و لایه‌ی پیام‌رسان با `bal
 
 ## قابلیت‌ها
 
-- پیش‌فرض همه‌ی پرسش‌های عادی با «تحلیل دقیق تر با مدل هوش مصنوعی» و مدل محلی Ollama
-  تحلیل می‌شوند؛ پاسخ سریع داده‌محور فقط در مسیر legacy با `MODEL_ONLY=0` فعال است.
-- دستور `/deep <پرسش>` همان مسیر تحلیل مدل را به‌صورت صریح فراخوانی می‌کند.
-- دستور `/api <پرسش>` برای API ابری اختیاری است؛ مسیر پیش‌فرض محلی می‌ماند.
+- پیش‌فرض هر پرسش عادی بلافاصله از داده‌ی ارزیابی‌ها پاسخ داده می‌شود (پاسخ سریع داده‌محور).
+- زیر پاسخ‌های داده‌ای، دکمه‌ی «⚡ تحلیل با API» و دستور `/api <پرسش>` برای تحلیل
+  انتخابی با سرویس ابری اختیاری است؛ بدون کلید، هیچ درخواستی به بیرون نمی‌رود.
+- گزینه‌ی «تحلیل دقیق تر با مدل هوش مصنوعی» و دستور `/deep` حذف شده‌اند؛ متن قدیمیِ
+  آن دکمه هم مثل یک پرسش عادی پاسخ داده می‌گیرد.
+- واکنش ایموجی بله روی پرسش استادها، هم‌راستا با نظرهای آرشیو (فقط ایموجی‌های مجاز بله).
+- پاسخ صوتی (ویس) اختیاری: دکمه‌ی «🔊 پاسخ صوتی» در منوی چت خصوصی روشن/خاموش می‌شود
+  (edge-tts با صدای فارسی؛ با ffmpeg به OGG/Opus و بدون آن به MP3 فرستاده می‌شود).
 - صفحه‌کلید پاسخ و دکمه‌های inline بله، شکستن پیام‌های بلند، retry در polling و
   پیام جایگزین در خطاها.
 - داده‌ها و مجموعه‌ی طلایی ارزیابی در همان پروژه نگه‌داری می‌شوند.
@@ -17,7 +21,7 @@ retryهای polling حفظ شده و لایه‌ی پیام‌رسان با `bal
 ## پیش‌نیازها
 
 - Python 3.10 یا جدیدتر
-- برای تحلیل مدل: [Ollama](https://ollama.com/) و یک مدل محلی هوش مصنوعی
+- برای پاسخ صوتی: `edge-tts` (در requirements هست) و در صورت امکان `ffmpeg`
 - توکن بازوی بله از `@BotFather` در بله
 
 نصب وابستگی‌ها:
@@ -41,14 +45,12 @@ cp .env.example .env
 
 ```bash
 export BALE_BOT_TOKEN='توکن-بازوی-بله'
-# فقط برای حالت تحلیل مدل؛ مدل موردنظر را با Ollama نصب کنید:
-ollama serve
-# در صورت نیاز، نام مدل را با MODEL_NAME تنظیم کنید.
 python EntekhabVahedBot.py
 ```
 
-برای پاسخ‌های مدل‌محور، Ollama و مدل باید در دسترس باشند. نبود مدل polling را متوقف
-نمی‌کند؛ ربات خطا را گزارش می‌دهد و برای اتصال دوباره تلاش می‌کند.
+پاسخ‌ها از داده ساخته می‌شوند و ربات به Ollama نیازی ندارد. اگر `MODEL_SUMMARY=1`
+کنید، یک جمع‌بندی کوتاه مدل هم ضمیمه می‌شود که Ollama و مدل محلی می‌خواهد؛ نبود
+مدل polling را متوقف نمی‌کند و پاسخ داده‌ای همچنان می‌رسد.
 
 `RUN_DURATION_MINUTES=0` پیش‌فرض است؛ یعنی polling تا توقف دستی ادامه دارد. در
 Docker و اجرای محلی نیز process تا خاموش شدن عمدی روشن می‌ماند. GitHub Actions به‌دلیل
@@ -81,7 +83,8 @@ docker compose up --build -d
 ```bash
 make test                 # pytest با پوشش کد
 python tests/test_offline.py  # قراردادهای آفلاین و مدل جعلی
-python -m pytest tests/test_model_only.py  # تحلیل پیش‌فرض و restart مداوم polling
+python -m pytest tests/test_message_flow.py  # پاسخ پیش‌فرض، دکمه‌ی API و restart مداوم polling
+python -m pytest tests/test_voice.py         # پاسخ صوتی (ویس)
 make lint                 # Ruff
 make type-check           # MyPy روی بسته
 make sec                  # Bandit
@@ -93,10 +96,11 @@ workflowهای `.github/workflows/` شامل CI روی Python 3.10/3.11/3.12، �
 
 ## ساختار مهم
 
-- `EntekhabVahedBot.py` — هندلرها، تحلیل مدل‌محور و polling ربات
-- `src/amoozesh_bot/bale.py` — لایه‌ی `AsyncBaleClient` و تبدیل آپدیت‌های بله
-- `src/amoozesh_bot/config.py` — تنظیمات `BALE_BOT_TOKEN` و مدل
-- `retrieval.py`، `fallback.py`، `deep.py`، `llm.py` — بازیابی و پاسخ/تحلیل
+- `EntekhabVahedBot.py` — هندلرها، پاسخ داده‌محور، دکمه‌ی تحلیل API و polling ربات
+- `src/amoozesh_bot/bale.py` — لایه‌ی `AsyncBaleClient`، ارسال ویس و واکنش‌های بله
+- `src/amoozesh_bot/config.py` — تنظیمات `BALE_BOT_TOKEN` و سرویس‌ها
+- `retrieval.py`، `fallback.py`، `deep.py`، `api_llm.py` — بازیابی و پاسخ/تحلیل
+- `voice.py` — تبدیل پاسخ به ویس فارسی با edge-tts
 - `reactions.py` — منطق واکنش
 - `courses.xlsx`، `professors.txt`، `knowledge_base.txt`، `curriculum.pdf` — داده‌ها
 - `tests/`، `eval/golden.json` — تست‌ها و مجموعه‌ی ارزیابی

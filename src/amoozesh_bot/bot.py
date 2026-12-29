@@ -63,8 +63,6 @@ class AmoozeshBot:
             "STORE": self.store,
             "RUN_DURATION_MINUTES": self.settings.runtime.run_duration_minutes,
             "MODEL_SUMMARY": self.settings.runtime.model_summary,
-            "MODEL_ONLY": self.settings.runtime.model_only,
-            "DEEP_ENABLED": self.settings.runtime.deep_enabled,
             "PENDING_TTL": self.settings.runtime.pending_ttl,
             "PENDING_MAX": self.settings.runtime.pending_max,
         }

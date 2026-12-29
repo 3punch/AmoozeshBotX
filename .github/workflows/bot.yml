@@ -27,15 +27,12 @@ jobs:
     timeout-minutes: 355
     env:
       MODEL_NAME: gemma3:4b
-      UNCENSORED_LOCAL_ONLY: "1"
       # API ابری اختیاری است؛ بدون کلید، تحلیل فقط محلی می‌ماند.
       API_KEY: ${{ secrets.DAHL_API_KEY }}
       API_BASE_URL: https://inference.dahl.global/v1
       API_MODEL: deepseek-ai/DeepSeek-V4-Flash-0731
       ENABLE_CLOUD_API: "1"
-      MODEL_ONLY: "1"
       MODEL_SUMMARY: "0"
-      DEEP_MODE: "1"
       THINK: "0"
       OLLAMA_HOST: http://127.0.0.1:11434
       OLLAMA_KEEP_ALIVE: 6h

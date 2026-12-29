@@ -187,3 +187,99 @@ async def test_real_bale_client_serializes_reply_keyboard() -> None:
     assert payload["chat_id"] == 100
     assert payload["reply_to_message_id"] == 9
     assert payload["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "deep:abc"
+
+
+def test_balebot_send_voice_and_audio_use_client_methods() -> None:
+    """ویس باید با sendVoice و فایل صوتی با sendAudio فرستاده شود."""
+
+    class MediaClient(FakeClient):
+        def __init__(self) -> None:
+            super().__init__()
+            self.voice_calls: list[dict[str, Any]] = []
+            self.audio_calls: list[dict[str, Any]] = []
+
+        async def send_voice(self, chat_id: Any, voice: Any, **kwargs: Any) -> Any:
+            self.voice_calls.append({"chat_id": chat_id, "voice": voice, **kwargs})
+            return raw_update("ویس").message
+
+        async def send_audio(self, chat_id: Any, audio: Any, **kwargs: Any) -> Any:
+            self.audio_calls.append({"chat_id": chat_id, "audio": audio, **kwargs})
+            return raw_update("صوت").message
+
+    import asyncio
+
+    client = MediaClient()
+    bot = BaleBot(client)  # type: ignore[arg-type]
+    message = MessageWrapper(raw_update("سلام").message, bot)
+
+    asyncio.run(message.send_voice(b"ogg-bytes"))
+    asyncio.run(message.send_audio(b"mp3-bytes"))
+
+    assert client.voice_calls[0]["chat_id"] == 100
+    assert client.voice_calls[0]["reply_to_message_id"] == 9
+    assert client.voice_calls[0]["voice"].content == b"ogg-bytes"
+    assert client.voice_calls[0]["voice"].content_type == "audio/ogg"
+    assert client.voice_calls[0]["voice"].filename == "voice.opus"
+    assert client.audio_calls[0]["audio"].content == b"mp3-bytes"
+    assert client.audio_calls[0]["audio"].content_type == "audio/mpeg"
+
+
+def test_balebot_set_message_reaction_sends_emoji_payload() -> None:
+    """واکنش باید مستقیم متد setMessageReaction را با فرمت تایپ‌دار صدا بزند."""
+
+    class ReactionClient(FakeClient):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls: list[dict[str, Any]] = []
+
+        async def _request(self, method: str, **params: Any) -> Any:
+            self.calls.append({"method": method, **params})
+            return True
+
+    import asyncio
+
+    client = ReactionClient()
+    bot = BaleBot(client)  # type: ignore[arg-type]
+
+    result = asyncio.run(bot.set_message_reaction(100, 9, ["🤣"]))
+
+    assert result is True
+    assert client.calls == [
+        {
+            "method": "setMessageReaction",
+            "chat_id": 100,
+            "message_id": 9,
+            "reaction": [{"type": "emoji", "emoji": "🤣"}],
+        }
+    ]
+
+
+def test_bot_react_uses_balebot_reaction_method() -> None:
+    """_react_to_message باید متد واقعی BaleBot را پیدا و صدا بزند."""
+    import asyncio
+
+    import EntekhabVahedBot as bot_module
+
+    class ReactionClient(FakeClient):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls: list[dict[str, Any]] = []
+
+        async def _request(self, method: str, **params: Any) -> Any:
+            self.calls.append({"method": method, **params})
+            return True
+
+    bot_client = ReactionClient()
+    bale_bot = BaleBot(bot_client)  # type: ignore[arg-type]
+    message = MessageWrapper(raw_update("استاد تهرانیان چطوره؟").message, bale_bot)
+
+    asyncio.run(bot_module._react_to_message(message, bale_bot, "🤣"))
+
+    assert bot_client.calls == [
+        {
+            "method": "setMessageReaction",
+            "chat_id": 100,
+            "message_id": 9,
+            "reaction": [{"type": "emoji", "emoji": "🤣"}],
+        }
+    ]

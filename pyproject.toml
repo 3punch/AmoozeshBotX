@@ -21,6 +21,7 @@ dependencies = [
     "openpyxl==3.1.2",
     "pypdf==4.2.0",
     "requests==2.31.0",
+    "edge-tts==7.4.3",
     "pydantic==2.7.3",
     "python-dotenv==1.0.1",
 ]
