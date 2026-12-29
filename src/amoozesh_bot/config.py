@@ -71,8 +71,6 @@ class RuntimeSettings(BaseModel):
 
     run_duration_minutes: float = Field(default=0.0, ge=0)
     model_summary: bool = False
-    model_only: bool = True
-    deep_enabled: bool = True
     pending_ttl: int = Field(default=30 * 60, gt=0)
     pending_max: int = Field(default=400, gt=0)
 
@@ -146,8 +144,6 @@ def load_settings() -> BotSettings:
         runtime=RuntimeSettings(
             run_duration_minutes=float(os.getenv("RUN_DURATION_MINUTES", "0") or 0),
             model_summary=os.getenv("MODEL_SUMMARY", "0") == "1",
-            model_only=os.getenv("MODEL_ONLY", "1") == "1",
-            deep_enabled=os.getenv("DEEP_MODE", "1") == "1",
             pending_ttl=int(os.getenv("PENDING_TTL", str(30 * 60))),
             pending_max=int(os.getenv("PENDING_MAX", "400")),
         ),

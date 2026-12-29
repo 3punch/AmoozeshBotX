@@ -25,7 +25,8 @@ def test_legacy_deep_provider_can_still_use_cloud_fallback(monkeypatch) -> None:
     assert deep._uses_cloud("deep") is True
 
 
-def test_startup_does_not_offer_cloud_as_uncensored_mode(monkeypatch) -> None:
+def test_startup_without_model_summary_never_touches_ollama(monkeypatch) -> None:
+    """پیش‌فرض: پاسخ‌ها از داده ساخته می‌شوند؛ راه‌اندازی نباید سراغ Ollama برود."""
     import EntekhabVahedBot as bot
     import llm
 
@@ -38,14 +39,32 @@ def test_startup_does_not_offer_cloud_as_uncensored_mode(monkeypatch) -> None:
     app = SimpleNamespace(bot=SimpleNamespace(get_updates=no_updates))
     monkeypatch.setattr(bot, "MODEL_READY", False)
     monkeypatch.setattr(bot, "MODEL_SUMMARY", False)
-    monkeypatch.setattr(bot, "DEEP_ENABLED", True)
     monkeypatch.setattr(bot, "RUN_DURATION_MINUTES", 0)
-    monkeypatch.setattr(deep, "UNCENSORED_LOCAL_ONLY", True)
+
+    def must_not_probe() -> bool:
+        raise AssertionError("Ollama must not be probed when MODEL_SUMMARY is off")
+
+    monkeypatch.setattr(llm, "server_reachable", must_not_probe)
     monkeypatch.setattr(api_llm, "enabled", lambda: True)
-    monkeypatch.setattr(llm, "server_reachable", lambda: False)
 
     asyncio.run(bot.on_startup(app))
 
     assert bot.MODEL_READY is False
     # offset منفی در بله صف قبلی را پاک می‌کند؛ خط مبنا باید بدون آن خوانده شود.
     assert update_calls and "offset" not in update_calls[0]
+
+
+def test_startup_marks_model_unready_when_ollama_is_down(monkeypatch) -> None:
+    """با MODEL_SUMMARY=1 و نبود Ollama، جمع‌بندی مدل غیرفعال می‌ماند؛ خطا نیست."""
+    import EntekhabVahedBot as bot
+    import llm
+
+    app = SimpleNamespace(bot=SimpleNamespace(get_updates=lambda **kwargs: []))
+    monkeypatch.setattr(bot, "MODEL_READY", False)
+    monkeypatch.setattr(bot, "MODEL_SUMMARY", True)
+    monkeypatch.setattr(bot, "RUN_DURATION_MINUTES", 0)
+    monkeypatch.setattr(llm, "server_reachable", lambda: False)
+
+    asyncio.run(bot.on_startup(app))
+
+    assert bot.MODEL_READY is False
