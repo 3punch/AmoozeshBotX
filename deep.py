@@ -2,7 +2,7 @@
 حالت «تحلیل مدل» (deep) — وقتی مدل واقعاً متن را می‌خواند و خودش نتیجه می‌گیرد.
 
 حالت پیش‌فرض ربات «سریع» است: پاسخ از داده ساخته می‌شود (fallback.py) و زیر یک
-ثانیه برمی‌گردد. این ماژول مسیر دوم را می‌سازد که کاربر با دکمه‌ی «🔓 تحلیل بدون سانسور»
+ثانیه برمی‌گردد. این ماژول مسیر دوم را می‌سازد که کاربر با دکمه‌ی «تحلیل دقیق تر با مدل هوش مصنوعی»
 یا دستور `/deep` انتخاب می‌کند.
 
 تفاوت اصلی با حالت سریع:
@@ -36,8 +36,8 @@ DEEP_CONTEXT_CHARS = int(os.getenv("DEEP_CONTEXT_CHARS", "14000"))
 DEEP_MAX_TOKENS = int(os.getenv("DEEP_MAX_TOKENS", "500"))
 DEEP_NUM_CTX = int(os.getenv("DEEP_NUM_CTX", "8192"))
 DEEP_TIMEOUT = int(os.getenv("DEEP_TIMEOUT", "900"))
-# در حالت تحلیل بدون سانسور، درخواست عمیق فقط به مدل محلی می‌رود؛ اگر مدل حاضر
-# نباشد، بی‌صدا به سرویس ابریِ دارای سیاست‌های متفاوت سوییچ نکن.
+# در حالت تحلیل دقیق تر با مدل هوش مصنوعی، درخواست عمیق فقط به مدل محلی می‌رود؛
+# اگر مدل حاضر نباشد، بی‌صدا به سرویس ابریِ دارای سیاست‌های متفاوت سوییچ نکن.
 UNCENSORED_LOCAL_ONLY = os.getenv("UNCENSORED_LOCAL_ONLY", "1") == "1"
 MAX_PROFESSORS = 3
 # چند جمله‌ی «شواهد کلیدی» برای هر استاد (خلاصه‌ی ماشینی، پیش از متن خام)
@@ -342,7 +342,7 @@ def _local_ready() -> bool:
 def _uses_cloud(provider: str) -> bool:
     """آیا این درخواست از API (Dahl) می‌رود؟
 
-    در حالت «تحلیل بدون سانسور» درخواست deep/local فقط محلی است؛ در حالت‌های
+    در حالت «تحلیل دقیق تر با مدل هوش مصنوعی» درخواست deep/local فقط محلی است؛ در حالت‌های
     قدیمی، اگر مدل محلی در دسترس نباشد و کلید API تنظیم شده باشد، از API استفاده می‌کند.
     """
     if provider == "api":
@@ -353,7 +353,8 @@ def _uses_cloud(provider: str) -> bool:
 
 
 def provider_label(provider: str) -> str:
-    return api_llm.model_label() if _uses_cloud(provider) else llm.MODEL_NAME
+    """برچسب عمومی برای نمایش؛ نام فنی مدل محلی در پیام کاربر نمی‌آید."""
+    return api_llm.model_label() if _uses_cloud(provider) else "مدل هوش مصنوعی"
 
 
 def _generate(provider: str, messages: list[dict]) -> str:

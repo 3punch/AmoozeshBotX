@@ -19,7 +19,7 @@ from retrieval import DataStore  # noqa: E402
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="پرسش از داده‌ها یا مدل محلی Gemma 3")
+    parser = argparse.ArgumentParser(description="پرسش از داده‌ها یا مدل محلی هوش مصنوعی")
     parser.add_argument("question", nargs="+", help="متن پرسش")
     parser.add_argument("--deep", action="store_true", help="استفاده از تحلیل کامل مدل")
     parser.add_argument("--json", action="store_true", help="خروجی JSON")

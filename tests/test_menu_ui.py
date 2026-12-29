@@ -38,7 +38,7 @@ def test_private_start_shows_persistent_analysis_keyboard(monkeypatch) -> None:
 
     markup = message.sent[0][1]["reply_markup"]
     assert isinstance(markup, ReplyKeyboardMarkup)
-    assert markup.keyboard[0][0].text == bot.UNCENSORED_MENU_BUTTON
+    assert markup.keyboard[0][0].text == "تحلیل دقیق تر با مدل هوش مصنوعی"
     assert "دکمه‌ی پایین چت" in message.sent[0][0]
 
 

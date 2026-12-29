@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{ name = "3punch" }]
-keywords = ["bale", "bot", "persian", "university", "course-selection", "ollama", "gemma3"]
+keywords = ["bale", "bot", "persian", "university", "course-selection", "ollama"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",

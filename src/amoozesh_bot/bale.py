@@ -345,6 +345,8 @@ class BaleApplication:
         self._user_data: dict[str, dict[str, Any]] = {}
         self._stop_event: asyncio.Event | None = None
         self._running = False
+        # تمایز بین توقف عمدی و پایان غیرمنتظره‌ی polling برای restart خودکار.
+        self.stop_requested = False
 
     def create_task(self, coroutine: Awaitable[Any]) -> asyncio.Task[Any]:
         """یک کار پس‌زمینه در event loop جاری می‌سازد."""
@@ -354,6 +356,7 @@ class BaleApplication:
         return task
 
     def stop_running(self) -> None:
+        self.stop_requested = True
         self._running = False
         if self._stop_event is not None:
             self._stop_event.set()
@@ -421,6 +424,7 @@ class BaleApplication:
         self.bot = None
 
     async def _run_polling(self, drop_pending_updates: bool) -> None:
+        self.stop_requested = False
         self._stop_event = asyncio.Event()
         self._running = True
         try:

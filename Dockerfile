@@ -17,7 +17,7 @@ RUN python -m pip install --upgrade pip \
     && chown -R bot:bot /app
 
 # Production entry point, Bale adapter and all response/retrieval modules.
-COPY EntekhabVahedBot.py api_llm.py deep.py fallback.py llm.py prompts.py quota.py reactions.py retrieval.py ./
+COPY EntekhabVahedBot.py api_llm.py deep.py fallback.py llm.py prompts.py reactions.py retrieval.py ./
 COPY src ./src
 COPY courses.xlsx professors.txt knowledge_base.txt curriculum.pdf ./
 

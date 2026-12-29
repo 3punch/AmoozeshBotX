@@ -81,5 +81,4 @@ class BotResponse(BaseModel):
     source: str = "fallback"
     model_used: str | None = None
     elapsed_seconds: float | None = Field(default=None, ge=0)
-    quota_remaining: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)

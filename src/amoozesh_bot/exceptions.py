@@ -35,19 +35,6 @@ class LLMError(AmoozeshBotError):
         self.provider = provider
 
 
-class QuotaExceededError(AmoozeshBotError):
-    """سهمیه‌ی روزانه‌ی کاربر تمام شده است."""
-
-    def __init__(self, user_id: int, kind: str, remaining: int) -> None:
-        super().__init__(
-            f"سهمیه‌ی {kind} برای کاربر {user_id} تمام شده است",
-            code="QUOTA_EXCEEDED",
-        )
-        self.user_id = user_id
-        self.kind = kind
-        self.remaining = remaining
-
-
 class RetrievalError(AmoozeshBotError):
     """خطا در بازیابی یا نرمال‌سازی داده."""
 
