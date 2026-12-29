@@ -28,6 +28,7 @@ import deep
 import fallback
 import llm
 import reactions
+import voice
 from prompts import FALLBACK_MESSAGE, GREETING, build_messages
 from retrieval import DataStore
 
@@ -81,8 +82,9 @@ MODEL_READY = False
 DROP_PENDING = os.getenv("DROP_PENDING_UPDATES", "0") == "1"
 REPLACEMENT_TEXT = os.getenv(
     "REPLACEMENT_TEXT",
-    "پیامت رسید 🙏 ربات لحظه‌ای تازه راه‌اندازی شد و پیام‌های صف را تازه می‌گیرد. "
-    "لطفاً پرسش را یک بار دیگر بفرست تا همان موقع جواب بدهم.",
+    "📬 پیامت رسید!\n"
+    "🔄 ربات همین لحظه تازه راه‌اندازی شد و پیام‌های صف را تازه می‌گیرد.\n"
+    "🔁 لطفاً پرسش را یک بار دیگر بفرست تا همان موقع جواب بدهم.",
 )
 REPLACEMENT_AFTER_SECONDS = int(os.getenv("REPLACEMENT_AFTER_SECONDS", "600") or 600)
 PENDING_BASELINE: int | None = None  # آخرین update_id دیده‌شده پیش از شروع polling
@@ -93,6 +95,8 @@ UNCENSORED_MENU_BUTTON = DEEP_BUTTON
 UNCENSORED_CANCEL_BUTTON = "✖️ لغو"
 UNCENSORED_WAIT_KEY = "uncensored_question_started_at"
 UNCENSORED_WAIT_TTL = 10 * 60
+VOICE_BUTTON = "🔊 پاسخ صوتی"
+VOICE_KEY = "voice_reply_enabled"
 API_BUTTON = "⚡ تحلیل با API"
 PENDING_TTL = 30 * 60  # دکمه‌ی هر پاسخ نیم ساعت معتبر است
 PENDING_MAX = 400  # سقف دکمه‌های فعال (جلوگیری از رشد حافظه)
@@ -317,6 +321,8 @@ async def start_command(update: Update, context: BaleContext) -> None:
     keyboard = quick_action_keyboard(getattr(update.message.chat, "type", None))
     if keyboard:
         text += "\n\n✨ از دکمه‌ی پایین چت هم می‌تونی هر سؤال تازه‌ای را مستقیم برای تحلیل بفرستی."
+        if voice.available():
+            text += "\n🔊 با دکمه‌ی «پاسخ صوتی» می‌تونی جواب‌ها را ویس هم بگیری."
     await _reply_safely(update.message, text, reply_markup=keyboard)
 
 
@@ -334,12 +340,51 @@ def quick_action_keyboard(chat_type: str | None = None) -> ReplyKeyboardMarkup |
     """منوی ثابت پایین گفت‌وگوی خصوصی؛ فقط وقتی مدل واقعاً آماده است."""
     if (chat_type is not None and chat_type != "private") or not can_offer_deep():
         return None
+    rows = [[KeyboardButton(UNCENSORED_MENU_BUTTON)]]
+    if voice.available():
+        rows.append([KeyboardButton(VOICE_BUTTON)])
+    rows.append([KeyboardButton(UNCENSORED_CANCEL_BUTTON)])
     return ReplyKeyboardMarkup(
-        [[KeyboardButton(UNCENSORED_MENU_BUTTON)], [KeyboardButton(UNCENSORED_CANCEL_BUTTON)]],
+        rows,
         resize_keyboard=True,
         is_persistent=True,
         input_field_placeholder="سؤال استاد یا درس را بنویس…",
     )
+
+
+async def _maybe_send_voice(message, context, text: str) -> None:
+    """اگر کاربر پاسخ صوتی را روشن کرده باشد، پاسخ را به‌صورت ویس هم می‌فرستد."""
+    if message is None or not text:
+        return
+    user_data = getattr(context, "user_data", None)
+    if not isinstance(user_data, dict) or not user_data.get(VOICE_KEY):
+        return
+    if not voice.available():
+        return
+    if getattr(message, "send_voice", None) is None and getattr(message, "send_audio", None) is None:
+        return
+    chat = getattr(message, "chat", None)
+    if chat is not None:
+        try:
+            await chat.send_action(ChatAction.RECORD_VOICE)
+        except BaleError as exc:
+            log.debug("ارسال اکشن ضبط صدا ناموفق بود: %s", exc)
+    try:
+        result = await voice.synthesize(text)
+    except Exception:
+        log.exception("ساخت پاسخ صوتی ناموفق بود.")
+        return
+    if result is None:
+        log.warning("ساخت پاسخ صوتی ناموفق بود.")
+        return
+    audio, kind = result
+    try:
+        if kind == "voice" and getattr(message, "send_voice", None) is not None:
+            await message.send_voice(audio)
+        else:
+            await message.send_audio(audio)
+    except (BadRequest, BaleError) as exc:
+        log.warning("ارسال پاسخ صوتی ناموفق بود: %s", exc)
 
 
 def deep_keyboard(query: str, user_id: int | None = None) -> InlineKeyboardMarkup | None:
@@ -394,10 +439,14 @@ def compose_deep_text(store, query: str, result: dict, user_id=None) -> str:
 
     if result.get("ok"):
         if provider == "api":
-            lines = [f"{icon} ({result.get('model', deep.provider_label(provider))})", ""]
+            lines = [
+                f"{icon} ({result.get('model', deep.provider_label(provider))})",
+                "━━━━━━━━━━━━━━━━━━",
+                "",
+            ]
         else:
             # نام فنی مدل در پیام کاربر نمایش داده نمی‌شود.
-            lines = [icon, ""]
+            lines = [icon, "━━━━━━━━━━━━━━━━━━", ""]
         lines.append(result["text"].strip())
         if summary:
             lines.append("")
@@ -410,16 +459,16 @@ def compose_deep_text(store, query: str, result: dict, user_id=None) -> str:
 
     reason = (result.get("reason") or "دلیل نامشخص").strip().rstrip(".").strip()
     if result.get("model_failed"):
-        head = f"⚠️ مدل در دسترس نبود ({reason})."
+        head = f"⚠️ مدل در دسترس نبود.\n🔍 دلیل: {reason}"
     elif result.get("text"):
-        head = f"⚠️ تحلیل مدل با داده هم‌خوان نبود و نمایش داده نشد ({reason})."
+        head = f"⚠️ تحلیل مدل با داده هم‌خوان نبود و نمایش داده نشد.\n🔍 دلیل: {reason}"
     else:
-        head = f"⚠️ مدل تحلیل قابل استنادی نداد ({reason})."
+        head = f"⚠️ مدل تحلیل قابل استنادی نداد.\n🔍 دلیل: {reason}"
 
     # در حالت پیش‌فرض مدل‌محور، پاسخ قطعی به‌جای تحلیل مدل جایگزین نمی‌شود.
     # مسیر legacy فقط وقتی MODEL_ONLY=0 باشد، پاسخ داده را هم ضمیمه می‌کند.
     if facts and not MODEL_ONLY:
-        return f"{head}\nهمان پاسخ داده معتبر است:\n\n{facts}"
+        return f"{head}\n\n✅ همان پاسخ داده معتبر است:\n{facts}"
     return head
 
 
@@ -452,7 +501,7 @@ async def run_deep(store, query: str, provider: str = "local", user_id=None) -> 
         result = await asyncio.to_thread(_analyze_serialized, store, query, provider)
     except Exception:
         log.exception("تحلیل برای کاربر %s با خطای زیرساخت متوقف شد.", user_id)
-        return "⚠️ سرویس تحلیل موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید."
+        return "⚠️ سرویس تحلیل موقتاً در دسترس نیست.\n⏳ کمی بعد دوباره تلاش کن."
 
     log.info(
         "حالت %s: %s | ok=%s | دلیل=%s | %.1f ثانیه | زمینه %s کاراکتر | کاربر %s",
@@ -483,11 +532,14 @@ async def _edit_or_split(query, text: str) -> None:
 
 PROGRESS_TEXT = {
     "deep": (
-        "در حال تحلیل دقیق تر با مدل هوش مصنوعی…\n"
-        "این کار ممکن است چند دقیقه طول بکشد. لازم نیست کاری کنی؛ "
-        "نتیجه همین‌جا جایگزین می‌شود."
+        "⏳ در حال تحلیل دقیق تر با مدل هوش مصنوعی…\n"
+        "🔎 دارم نظرهای دانشجوها را می‌خوانم و جمع‌بندی می‌کنم.\n"
+        "⏱️ ممکن است چند دقیقه طول بکشد؛ لازم نیست کاری کنی، نتیجه همین‌جا جایگزین می‌شود."
     ),
-    "api": ("⚡ در حال تحلیل با API «{model}»…\nمعمولاً کمتر از ۳۰ ثانیه طول می‌کشد."),
+    "api": (
+        "⚡ در حال تحلیل با API «{model}»…\n"
+        "⏱️ معمولاً کمتر از ۳۰ ثانیه طول می‌کشد."
+    ),
 }
 
 
@@ -504,7 +556,8 @@ async def _on_deep_button(update: Update, kind: str) -> None:
     if entry is None:
         await _edit_or_split(
             callback,
-            "⌛️ این دکمه منقضی شده یا برای کاربر دیگری است؛ لطفاً پرسش را دوباره بفرست.",
+            "⌛️ این دکمه منقضی شده یا مال کاربر دیگری است.\n"
+            "🔁 لطفاً پرسش را دوباره بفرست تا دکمه‌ی تازه بسازم.",
         )
         return
 
@@ -550,33 +603,40 @@ async def _deep_command_inner(
     question = question_override or " ".join(context.args or []).strip()
     if not question:
         await update.message.reply_text(
-            f"متن پرسش را بعد از دستور بنویس؛ مثال:\n{command} غلامیان یا تهرانیان؟"
+            f"✍️ متن پرسش را بعد از دستور بنویس؛ مثال:\n{command} غلامیان یا تهرانیان؟"
         )
         return
 
     user_id = getattr(getattr(update.message, "from_user", None), "id", None)
 
     if kind == "api" and not can_offer_api():
-        note = "⚠️ حالت API تنظیم نشده است (کلید API در Secrets نیست)."
+        note = "⚙️ حالت API تنظیم نشده است (کلید API در Secrets نیست)."
         if MODEL_ONLY:
             await _reply_safely(update.message, note)
         else:
             facts = fallback.answer(STORE, question) or ""
             await _reply_safely(
-                update.message, note + "\nپاسخ فوری از داده:\n\n" + (facts or GREETING)
+                update.message, note + "\n\n💬 پاسخ فوری از داده:\n\n" + (facts or GREETING)
             )
         return
 
     if kind == "deep" and not MODEL_READY:
-        note = "⚠️ تحلیل دقیق تر با مدل هوش مصنوعی روی این اجرا در دسترس نیست."
+        note = (
+            "⚠️ تحلیل دقیق تر با مدل هوش مصنوعی روی این اجرا در دسترس نیست.\n"
+            "⏳ کمی بعد دوباره امتحان کن."
+        )
         if MODEL_ONLY:
             await _reply_safely(update.message, note)
         else:
             facts = fallback.answer(STORE, question) or ""
             await _reply_safely(
-                update.message, note + "\nپاسخ فوری از داده:\n\n" + (facts or GREETING)
+                update.message, note + "\n\n💬 پاسخ فوری از داده:\n\n" + (facts or GREETING)
             )
         return
+
+    facts_for_reaction = fallback.answer(STORE, question)
+    emoji = reactions.reaction_for_query(STORE, question, facts_for_reaction)
+    await _react_to_message(update.message, getattr(context, "bot", None), emoji)
 
     try:
         placeholder = await update.message.reply_text(
@@ -588,6 +648,7 @@ async def _deep_command_inner(
     text = await run_deep(STORE, question, provider=kind, user_id=user_id)
     if placeholder is None:
         await _reply_safely(update.message, text)
+        await _maybe_send_voice(update.message, context, text)
         return
     chunks = split_message(text) or [FALLBACK_MESSAGE]
     try:
@@ -597,6 +658,7 @@ async def _deep_command_inner(
     except (BadRequest, BaleError) as exc:
         log.warning("ویرایش پیام ناموفق: %s", exc)
         await _reply_safely(update.message, text)
+    await _maybe_send_voice(update.message, context, text)
 
 
 async def deep_command(update: Update, context: BaleContext) -> None:
@@ -641,11 +703,37 @@ async def _handle_message_inner(update: Update, context: BaleContext) -> None:
         user_data.pop(UNCENSORED_WAIT_KEY, None)
         waiting_since = None
 
+    if user_text == VOICE_BUTTON:
+        enabled = False
+        if isinstance(user_data, dict):
+            enabled = not bool(user_data.get(VOICE_KEY))
+            user_data[VOICE_KEY] = enabled
+        if enabled and voice.available():
+            note = (
+                "🔊 پاسخ صوتی روشن شد.\n"
+                "از این به بعد پاسخ‌ها را هم به‌صورت ویس می‌فرستم.\n"
+                "برای خاموش کردن دوباره همین دکمه را بزن."
+            )
+        elif enabled:
+            note = (
+                "⚠️ سرویس صوتی روی این اجرا در دسترس نیست.\n"
+                "⏳ کمی بعد دوباره امتحان کن."
+            )
+        else:
+            note = "🔇 پاسخ صوتی خاموش شد. پاسخ‌ها فقط متنی می‌آیند."
+        await _reply_safely(
+            update.message,
+            note,
+            reply_markup=quick_action_keyboard(getattr(update.message.chat, "type", None)),
+        )
+        return
+
     if user_text == UNCENSORED_CANCEL_BUTTON:
         if isinstance(user_data, dict):
             user_data.pop(UNCENSORED_WAIT_KEY, None)
         await _reply_safely(
-            update.message, "باشه، لغو شد. هر وقت خواستی از دکمه‌ی تحلیل استفاده کن."
+            update.message,
+            "👍 باشه، لغو شد. هر وقت خواستی از دکمه‌ی تحلیل استفاده کن.",
         )
         return
 
@@ -653,15 +741,15 @@ async def _handle_message_inner(update: Update, context: BaleContext) -> None:
         if not can_offer_deep():
             await _reply_safely(
                 update.message,
-                "مدل تحلیل فعلاً آماده نیست؛ لطفاً کمی بعد دوباره تلاش کنید.",
+                "⏳ مدل تحلیل فعلاً آماده نیست؛ لطفاً کمی بعد دوباره تلاش کن.",
             )
             return
         if isinstance(user_data, dict):
             user_data[UNCENSORED_WAIT_KEY] = time.time()
         await _reply_safely(
             update.message,
-            "سؤال درباره‌ی استاد یا درس را بفرست تا همان را با «تحلیل دقیق تر با مدل هوش مصنوعی» بررسی کنم.\n"
-            "این درخواست تا ۱۰ دقیقه منتظر می‌ماند.",
+            "📝 سؤال درباره‌ی استاد یا درس را بفرست تا همان را با «تحلیل دقیق تر با مدل هوش مصنوعی» بررسی کنم.\n"
+            "⏳ این درخواست تا ۱۰ دقیقه منتظر می‌ماند.",
             reply_markup=quick_action_keyboard(getattr(update.message.chat, "type", None)),
         )
         return
@@ -678,7 +766,7 @@ async def _handle_message_inner(update: Update, context: BaleContext) -> None:
         return
 
     try:
-        placeholder = await update.message.reply_text("در حال بررسی…")
+        placeholder = await update.message.reply_text("🔎 در حال بررسی…")
     except (BadRequest, BaleError) as exc:
         # پیام «در حال بررسی» فقط آرامش‌بخش است؛ اگر بله ردش کرد، متن اصلی
         # را بدون آن می‌فرستیم و هندلر نباید بشکند.
@@ -759,6 +847,7 @@ async def _handle_message_inner(update: Update, context: BaleContext) -> None:
         keyboard = deep_keyboard(user_text, getattr(user, "id", None))
 
     await _reply_safely(update.message, answer, reply_markup=keyboard)
+    await _maybe_send_voice(update.message, context, answer)
 
 
 async def auto_stop(app, minutes: float) -> None:

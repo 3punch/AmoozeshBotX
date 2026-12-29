@@ -49,12 +49,13 @@ def reaction_for_query(store, query: str, facts: str | None) -> str | None:
                 has_archive_humor = True
                 break
 
+    # فقط ایموجی‌های مجاز بله برای واکنش استفاده می‌شوند.
     if has_archive_humor:
-        return "😂"
+        return "🤣"
     if positive + negative < 2:
         return None
     if negative > positive:
-        return "😬"
+        return "😐"
     if positive > negative:
         return "👍"
     return "🤔"

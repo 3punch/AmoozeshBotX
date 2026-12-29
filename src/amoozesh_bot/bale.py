@@ -23,6 +23,7 @@ from baleRobot.types.keyboards import (
     KeyboardButton,
     ReplyKeyboardMarkup,
 )
+from baleRobot.types.input import InputFile
 from baleRobot.types.messages import Message as BaleMessage
 from baleRobot.types.updates import Update as BaleUpdate
 from baleRobot.types.users import Chat as BaleChat
@@ -112,6 +113,66 @@ class BaleBot:
 
     async def answer_callback_query(self, callback_query_id: str, **kwargs: Any) -> bool:
         return await self.client.answer_callback_query(callback_query_id, **kwargs)
+
+    async def send_voice(
+        self,
+        chat_id: str | int,
+        voice: bytes,
+        *,
+        reply_to_message_id: int | None = None,
+        **kwargs: Any,
+    ) -> MessageWrapper:
+        """ارسال پیام صوتی OGG/Opus (متد ``sendVoice``)."""
+        raw = await self.client.send_voice(
+            chat_id,
+            InputFile(filename="voice.opus", content=voice, content_type="audio/ogg"),
+            reply_to_message_id=reply_to_message_id,
+            **kwargs,
+        )
+        return MessageWrapper(raw, self)
+
+    async def send_audio(
+        self,
+        chat_id: str | int,
+        audio: bytes,
+        *,
+        reply_to_message_id: int | None = None,
+        **kwargs: Any,
+    ) -> MessageWrapper:
+        """ارسال فایل صوتی MP3 (متد ``sendAudio``)."""
+        raw = await self.client.send_audio(
+            chat_id,
+            InputFile(filename="voice.mp3", content=audio, content_type="audio/mpeg"),
+            reply_to_message_id=reply_to_message_id,
+            **kwargs,
+        )
+        return MessageWrapper(raw, self)
+
+    async def set_message_reaction(
+        self,
+        chat_id: str | int,
+        message_id: int,
+        reaction: list[Any],
+        **kwargs: Any,
+    ) -> bool:
+        """واکنش به پیام (متد ``setMessageReaction``).
+
+        ``baleRobot`` این متد را ندارد؛ مستقیم از کلاینت زیرین صدا می‌زنیم.
+        هر عضو ``reaction`` می‌تواند رشته‌ی ایموجی یا دیکشنری آماده‌ی
+        ``{"type": "emoji", "emoji": ...}`` باشد.
+        """
+        items = [
+            {"type": "emoji", "emoji": item} if isinstance(item, str) else item
+            for item in reaction
+        ]
+        result = await self.client._request(  # noqa: SLF001
+            "setMessageReaction",
+            chat_id=chat_id,
+            message_id=message_id,
+            reaction=items,
+            **kwargs,
+        )
+        return bool(result)
 
     async def aclose(self) -> None:
         await self.client.aclose()
@@ -216,6 +277,26 @@ class MessageWrapper:
         if self.chat_id is None:
             return False
         return await self._bot.delete_message(self.chat_id, self.message_id)
+
+    async def send_voice(self, voice: bytes, **kwargs: Any) -> MessageWrapper:
+        if self.chat_id is None:
+            raise ValueError("پیام بدون شناسه‌ی گفتگو است")
+        return await self._bot.send_voice(
+            self.chat_id,
+            voice,
+            reply_to_message_id=self.message_id or None,
+            **kwargs,
+        )
+
+    async def send_audio(self, audio: bytes, **kwargs: Any) -> MessageWrapper:
+        if self.chat_id is None:
+            raise ValueError("پیام بدون شناسه‌ی گفتگو است")
+        return await self._bot.send_audio(
+            self.chat_id,
+            audio,
+            reply_to_message_id=self.message_id or None,
+            **kwargs,
+        )
 
     async def send_action(self, action: Any) -> bool:
         if self.chat_id is None:
