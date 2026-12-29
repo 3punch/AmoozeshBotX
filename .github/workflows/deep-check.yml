@@ -1,0 +1,116 @@
+name: Deep Mode Check
+
+# دیدن خروجی واقعی مدل محلی Gemma 3 4B در حالت «تحلیل با مدل»، بدون پیام‌رسان.
+# Actions → Deep Mode Check → Run workflow؛ نتیجه به‌صورت یک Issue ثبت می‌شود
+# تا خواندنش راحت باشد (لاگ Actions سخت‌تر خوانده می‌شود).
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 'نام مدل در Ollama'
+        required: false
+        default: 'gemma3:4b'
+      question:
+        description: 'پرسش (خالی = سه پرسش نمونه)'
+        required: false
+        default: ''
+      eval_golden:
+        description: 'مجموعه‌ی طلایی (eval/golden.json) هم سنجیده شود'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  verify:
+    runs-on: [self-hosted, amoozesh-bot]
+    timeout-minutes: 90
+    env:
+      MODEL_NAME: ${{ inputs.model || 'gemma3:4b' }}
+      OLLAMA_HOST: http://127.0.0.1:11434
+      THINK: "0"
+      DEEP_NUM_CTX: "8192"
+      DEEP_TIMEOUT: "900"
+      LLM_TIMEOUT: "600"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Ensure local model is available
+        run: bash scripts/ensure_ollama_model.sh
+
+      - name: Run deep analysis
+        env:
+          QUESTION: ${{ inputs.question || '' }}
+        run: |
+          set -u
+          mkdir -p reports
+          report=reports/deep-report.md
+          {
+            echo "## خروجی واقعی حالت «تحلیل با مدل»"
+            echo
+            echo "- مدل: \`$MODEL_NAME\` (محلی، بدون API)"
+            echo "- کامیت: \`${GITHUB_SHA:0:7}\`"
+            echo "- زمان: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo
+          } > "$report"
+
+          if [ -z "${QUESTION// }" ]; then
+            questions=(
+              "غلامیان یا تهرانیان؟"
+              "استاد آذر ابوالقاسمی چطور استادی هستن"
+              "استاد ایزدیخواه چطوره؟"
+            )
+          else
+            questions=("$QUESTION")
+          fi
+
+          for q in "${questions[@]}"; do
+            echo "### $q" >> "$report"
+            echo '```' >> "$report"
+            python scripts/ask_model.py --deep "$q" >> "$report" 2>&1 || echo "(خطا)" >> "$report"
+            echo '```' >> "$report"
+            echo >> "$report"
+          done
+          cat "$report"
+
+      - name: Score golden set
+        if: inputs.eval_golden
+        run: |
+          set -u
+          python scripts/eval_deep.py --provider local --limit 5 --show \
+            --json reports/eval.json | tee reports/eval.txt || true
+          {
+            echo
+            echo "### سنجش مجموعه‌ی طلایی (local)"
+            echo '```'
+            cat reports/eval.txt
+            echo '```'
+          } >> reports/deep-report.md
+
+      - name: Publish report as issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python - <<'PY' > /tmp/body.json
+          import json
+          body = open("reports/deep-report.md", encoding="utf-8").read()
+          print(json.dumps({"title": "گزارش حالت تحلیل با مدل (خودکار)", "body": body[:60000]}))
+          PY
+          gh api repos/${{ github.repository }}/issues \
+            --method POST --input /tmp/body.json --jq '"issue #\(.number): \(.html_url)"'

@@ -1,0 +1,151 @@
+name: Run Bale Bot 24/7
+
+# ربات بله روی runner مهمان GitHub اجرا می‌شود. پاسخ سریع همیشه از داده‌های
+# قطعی ساخته می‌شود؛ Ollama و gemma3 فقط برای تحلیل اختیاری /deep استفاده می‌شوند.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: bale-bot-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write      # ذخیره‌ی سهمیه روی شاخه‌ی bot-state
+  issues: write        # گزارش شکست تست‌ها
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      MODEL_NAME: gemma3:4b
+      UNCENSORED_LOCAL_ONLY: "1"
+      # API ابری اختیاری است؛ بدون کلید، تحلیل فقط محلی می‌ماند.
+      API_KEY: ${{ secrets.DAHL_API_KEY }}
+      API_BASE_URL: https://inference.dahl.global/v1
+      API_MODEL: deepseek-ai/DeepSeek-V4-Flash-0731
+      ENABLE_CLOUD_API: "1"
+      MODEL_SUMMARY: "0"
+      DEEP_MODE: "1"
+      QUOTA_PERSIST: "1"
+      QUOTA_STATE_BRANCH: bot-state
+      THINK: "0"
+      OLLAMA_HOST: http://127.0.0.1:11434
+      OLLAMA_KEEP_ALIVE: 6h
+      OLLAMA_NUM_PARALLEL: "1"
+      NUM_CTX: "8192"
+      MAX_TOKENS: "512"
+      MAX_CONTEXT_CHARS: "4000"
+      DEEP_CONTEXT_CHARS: "14000"
+      DEEP_MAX_TOKENS: "500"
+      DEEP_NUM_CTX: "8192"
+      DEEP_TIMEOUT: "900"
+      BOT_RUN_MINUTES: "325"
+      BOT_JOB_MINUTES: "340"
+      SKIP_HARDWARE_CHECK: "0"
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Cache local Gemma 3 model
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: ~/.ollama/models
+          key: ollama-gemma3-4b-${{ runner.os }}-v1
+
+      - name: Run tests (non-blocking — fast data answers remain available)
+        id: tests
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python tests/test_offline.py 2>&1 | tee /tmp/tests.txt
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            {
+              echo "تست‌های آفلاین شکست خوردند؛ ربات با پاسخ قطعی از داده بالا می‌آید."
+              echo
+              echo "- کامیت: \`${GITHUB_SHA:0:7}\`"
+              echo "- اجرا: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+              echo
+              echo '```'
+              tail -60 /tmp/tests.txt
+              echo '```'
+            } > /tmp/body.md
+            num=$(gh issue list --state open --limit 50 --json number,title \
+                    --jq '.[] | select(.title | startswith("❌ تست آفلاین")) | .number' \
+                  | head -1)
+            if [ -n "$num" ]; then
+              gh issue comment "$num" --body-file /tmp/body.md || true
+            else
+              gh issue create --title "❌ تست آفلاین شکست خورد — ربات با پاسخ قطعی بالا است" \
+                --body-file /tmp/body.md || true
+            fi
+          fi
+          echo "offline_code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+
+      - name: Close stale failure issue
+        if: steps.tests.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          num=$(gh issue list --state open --limit 50 --json number,title \
+                  --jq '.[] | select(.title | startswith("❌ تست آفلاین")) | .number' \
+                | head -1)
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body "✅ تست‌ها دوباره سبز شدند؛ ربات بله در حال اجراست."
+            gh issue close "$num"
+          fi
+
+      - name: Ensure local Gemma 3 is available (optional)
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          MODEL_NAME: gemma3:4b
+          MIN_MEMORY_GIB: "4"
+          MIN_DISK_GIB: "5"
+        run: bash scripts/ensure_ollama_model.sh
+
+      - name: Check Bale token secret
+        env:
+          BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
+        run: |
+          if [ -z "${BALE_BOT_TOKEN:-}" ]; then
+            echo "::error::Secret با نام BALE_BOT_TOKEN در مخزن تنظیم نشده است."
+            exit 1
+          fi
+
+      - name: Run Bale Bot
+        env:
+          BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CHECK_UPDATES: "1"
+        run: bash scripts/run_bot.sh
+
+      - name: Show Ollama log
+        if: always()
+        run: tail -50 /tmp/amoozesh-ollama.log 2>/dev/null || true
