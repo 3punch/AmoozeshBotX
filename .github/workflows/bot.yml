@@ -4,14 +4,10 @@ name: Run Bale Bot 24/7
 # مدل محلی هوش مصنوعی تحلیل می‌شوند و polling با retry و restart خودکار ادامه دارد.
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'README.md'
-      - 'docs/**'
+  # cron فقط safety net است؛ زنجیره‌ی اصلی «Queue next bot run» در انتهای job است.
+  # push عمداً حذف شد تا هر کامیت نمونه‌ی در حال اجرا را قطع نکند؛
+  # CHECK_UPDATES=1 کافی است تا اجرای بعدی کد تازه را بگیرد.
   schedule:
-    # هر ۱۵ دقیقه: اگر اجرای قبلی تمام شود، اجرای در صف فوراً جایش را می‌گیرد
-    # و تاخیر cron گیت‌هاب باعث خوابیدن طولانی ربات نمی‌شود.
     - cron: '*/15 * * * *'
   workflow_dispatch:
 
@@ -29,7 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
-      MODEL_NAME: gemma3:4b
+      # مدل کوچک 2B با دانش تقطیرشده (distilled_professors.json) پاسخ می‌دهد
+      MODEL_NAME: gemma3:2b
       # تحلیل خودکار با مدل: اگر کلید ابری باشد از API، وگرنه از Ollama محلی.
       API_KEY: ${{ secrets.DAHL_API_KEY }}
       API_BASE_URL: https://inference.dahl.global/v1
@@ -43,16 +40,19 @@ jobs:
       NUM_CTX: "8192"
       MAX_TOKENS: "512"
       MAX_CONTEXT_CHARS: "4000"
-      DEEP_CONTEXT_CHARS: "14000"
+      DEEP_CONTEXT_CHARS: "7000"  # خلاصه‌ی تقطیرشده جای متن خام بلند را می‌گیرد
       DEEP_MAX_TOKENS: "500"
       DEEP_NUM_CTX: "8192"
       DEEP_TIMEOUT: "900"
-      BOT_RUN_MINUTES: "300"
-      BOT_JOB_MINUTES: "315"
+      BOT_RUN_MINUTES: "325"
+      BOT_JOB_MINUTES: "345"      # از ابتدای job؛ ۱۰ دقیقه حاشیه تا سقف ۳۵۵
       SHUTDOWN_GRACE_SECONDS: "240"
       SKIP_HARDWARE_CHECK: "0"
 
     steps:
+      - name: Record job start time
+        run: echo "JOB_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout Repository
         uses: actions/checkout@v4
 
@@ -72,7 +72,7 @@ jobs:
         continue-on-error: true
         with:
           path: ~/.ollama/models
-          key: ollama-gemma3-4b-${{ runner.os }}-v1
+          key: ollama-gemma3-2b-${{ runner.os }}-v1
 
       - name: Run offline tests (non-blocking)
         id: tests
@@ -122,11 +122,11 @@ jobs:
 
       - name: Ensure local AI model is available (optional)
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 8
         env:
-          MODEL_NAME: gemma3:4b
-          MIN_MEMORY_GIB: "4"
-          MIN_DISK_GIB: "5"
+          MODEL_NAME: gemma3:2b
+          MIN_MEMORY_GIB: "3"
+          MIN_DISK_GIB: "3"
         run: bash scripts/ensure_ollama_model.sh
 
       - name: Check Bale token secret
