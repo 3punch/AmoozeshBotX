@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from baleRobot import AsyncBaleClient, ChatAction
-from baleRobot.errors import NetworkError, ServerError, TooManyRequests
+from baleRobot.errors import BaleError, NetworkError, ServerError, TooManyRequests
 from baleRobot.types.input import InputFile
 from baleRobot.types.keyboards import (
     InlineKeyboardButton,
@@ -552,6 +552,16 @@ class BaleApplication:
                 except (NetworkError, ServerError) as exc:
                     log.warning("خطای شبکه/سرور بله: %s؛ دوباره تلاش می‌شود", exc)
                     await asyncio.sleep(3)
+                    continue
+                except BaleError as exc:
+                    # مثلاً ۴۰۹ (نمونه‌ی دیگر هنوز polling می‌کند) یا ۴۰۱ موقت؛
+                    # حلقه نباید بمیرد، چند ثانیه بعد دوباره تلاش می‌کند.
+                    log.warning("خطای API بله در polling: %s؛ ۵ ثانیه بعد دوباره تلاش می‌شود", exc)
+                    await asyncio.sleep(5)
+                    continue
+                except Exception as exc:
+                    log.exception("خطای پیش‌بینی‌نشده در polling بله: %s", exc)
+                    await asyncio.sleep(5)
                     continue
 
                 for raw_update in updates:

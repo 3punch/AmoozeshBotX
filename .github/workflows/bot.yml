@@ -10,7 +10,9 @@ on:
       - 'README.md'
       - 'docs/**'
   schedule:
-    - cron: '17 */6 * * *'
+    # هر ۱۵ دقیقه: اگر اجرای قبلی تمام شود، اجرای در صف فوراً جایش را می‌گیرد
+    # و تاخیر cron گیت‌هاب باعث خوابیدن طولانی ربات نمی‌شود.
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 concurrency:
@@ -20,6 +22,7 @@ concurrency:
 permissions:
   contents: read
   issues: write        # گزارش شکست تست‌ها
+  actions: write       # روشن کردن اجرای بعدی ربات در صف
 
 jobs:
   run-bot:
@@ -44,8 +47,9 @@ jobs:
       DEEP_MAX_TOKENS: "500"
       DEEP_NUM_CTX: "8192"
       DEEP_TIMEOUT: "900"
-      BOT_RUN_MINUTES: "325"
-      BOT_JOB_MINUTES: "340"
+      BOT_RUN_MINUTES: "300"
+      BOT_JOB_MINUTES: "315"
+      SHUTDOWN_GRACE_SECONDS: "240"
       SKIP_HARDWARE_CHECK: "0"
 
     steps:
@@ -141,6 +145,14 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           CHECK_UPDATES: "1"
         run: bash scripts/run_bot.sh
+
+      - name: Queue next bot run
+        # زنجیره‌ی اجرا: قبل از پایان این job، اجرای بعدی در همان گروه concurrency
+        # صف می‌شود و بلافاصله بعد از تمام شدن این یکی شروع می‌شود؛ به cron وابسته نیست.
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run bot.yml --ref main
 
       - name: Show Ollama log
         if: always()

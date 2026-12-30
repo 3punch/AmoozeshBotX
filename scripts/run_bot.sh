@@ -8,15 +8,15 @@
 #    با کد تازه فوراً فعال شود.
 #
 # متغیرها:
-#   BOT_RUN_MINUTES   چند دقیقه ربات polling کند (پیش‌فرض 325)
-#   BOT_JOB_MINUTES   کل عمر این job (پیش‌فرض 340؛ سقف Actions = 360)
+#   BOT_RUN_MINUTES   چند دقیقه ربات polling کند (پیش‌فرض 300)
+#   BOT_JOB_MINUTES   کل عمر این job (پیش‌فرض 315؛ سقف Actions = 360)
 #   CHECK_UPDATES     "1" = خروج در صورت وجود کامیت جدید روی شاخه‌ی فعال
 #   BOT_BRANCH        شاخه برای بررسی کامیت جدید (پیش‌فرض: GITHUB_REF_NAME یا main)
 
 set -u
 
-BOT_RUN_MINUTES="${BOT_RUN_MINUTES:-325}"
-BOT_JOB_MINUTES="${BOT_JOB_MINUTES:-340}"
+BOT_RUN_MINUTES="${BOT_RUN_MINUTES:-300}"
+BOT_JOB_MINUTES="${BOT_JOB_MINUTES:-315}"
 CHECK_UPDATES="${CHECK_UPDATES:-1}"
 BOT_BRANCH="${BOT_BRANCH:-${GITHUB_REF_NAME:-main}}"
 

@@ -867,7 +867,20 @@ def test_workflows():
     check("هیچ کلید API ابری به ربات داده نمی‌شود", "OPENROUTER_API_KEY" not in yml)
     check("مدل محلی برای اجراهای بعدی cache می‌شود", "actions/cache@v4" in yml)
     check("تست آفلاین مسیر را نمی‌بندد (ربات همیشه بالا می‌آید)", "continue-on-error: true" in yml)
-    check("جدول زمانی با آفست خلاف ترافیک (دقیقه ۱۷)", "'17 */6 * * *'" in yml)
+    check(
+        "اجرای مکرر زمان‌بندی‌شده تا وقتی یکی در حال اجراست، بعدی در صف بماند",
+        "'*/15 * * * *'" in yml,
+    )
+    check(
+        "هر اجرا اجرای بعدی را صف می‌کند تا ربات بدون وابستگی به cron پیوسته بماند",
+        "gh workflow run bot.yml --ref main" in yml and "actions: write" in yml,
+    )
+    check(
+        "مهلت اجرا با حاشیه‌ی امن از سقف ۶ ساعته‌ی Actions کمتر است",
+        'BOT_RUN_MINUTES: "300"' in yml
+        and 'BOT_JOB_MINUTES: "315"' in yml
+        and "timeout-minutes: 355" in yml,
+    )
     check("push مستندات ربات را ری‌استارت نمی‌کند", "paths-ignore" in yml)
     check(
         "آماده‌سازی مدل از اسکریپت دائمی runner استفاده می‌کند",
