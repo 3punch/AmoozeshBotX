@@ -767,7 +767,7 @@ def main() -> None:
         with resilience.InstanceLock():
             status = resilience.health_check(
                 Path(__file__).resolve().parent,
-                token_env="BALE_BOT_TOKEN",
+                token_env="BALE_BOT_TOKEN",  # noqa: S106
                 ollama_host=llm.OLLAMA_HOST,
                 logger=resilience.StructuredLogger(),
             )

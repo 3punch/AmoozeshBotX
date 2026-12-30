@@ -1,0 +1,712 @@
+{
+ "schema_version": 2,
+ "generated_at": "2026-12-30T23:42:16",
+ "teacher_model": "qwen3.5:4b",
+ "source_export": "result.json",
+ "counts": {
+  "claims": 29,
+  "profiles": 5,
+  "conflicts": 1,
+  "verified": 5,
+  "conflicting": 3,
+  "outdated": 0,
+  "unverified": 21
+ },
+ "profiles": {
+  "محمد غلامیان": {
+   "verified": [
+    {
+     "claim_id": "a0a18140a116644e",
+     "professor": "محمد غلامیان",
+     "course": "منطق",
+     "aspect": "grading",
+     "claim": "واسه منطق 20 نمره پایان ترم بود یا نمره کلاسی هم داشت ؟ و نمره خودتو میداد یا رندوم صحیح کرد ؟",
+     "polarity": "neutral",
+     "evidence": "direct",
+     "confidence": 0.756,
+     "status": "verified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 883,
+      "date": "2024-02-01",
+      "reply_to": 745,
+      "thread_id": 712
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "ce2ada9842eaef35",
+     "professor": "محمد غلامیان",
+     "course": null,
+     "aspect": "grading",
+     "claim": "من شدیداً با یکی مثل غلامیان جرقه میزنم",
+     "polarity": "negative",
+     "evidence": "direct",
+     "confidence": 0.68,
+     "status": "verified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 676,
+      "date": "2024-02-01",
+      "reply_to": 672,
+      "thread_id": 672
+     },
+     "context_used": true
+    }
+   ],
+   "conflicting": [
+    {
+     "claim_id": "0e0f4184930d9d02",
+     "professor": "محمد غلامیان",
+     "course": null,
+     "aspect": "teaching",
+     "claim": "بار علمی زیادی نداره و بیشتر کلاسو با مزه پروندن میگذرونه",
+     "polarity": "negative",
+     "evidence": "direct",
+     "confidence": 0.68,
+     "status": "conflicting",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 594,
+      "date": "2024-02-01",
+      "reply_to": 590,
+      "thread_id": 590
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "7ae0ba35830efede",
+     "professor": "محمد غلامیان",
+     "course": null,
+     "aspect": "teaching",
+     "claim": "سواد خوبی داره",
+     "polarity": "positive",
+     "evidence": "direct",
+     "confidence": 0.68,
+     "status": "conflicting",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 740,
+      "date": "2024-02-01",
+      "reply_to": 736,
+      "thread_id": 712
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "fb71688101a62ed8",
+     "professor": "محمد غلامیان",
+     "course": null,
+     "aspect": "teaching",
+     "claim": "بار علمی زیادی نداره و بیشتر کلاسو با مزه پروندن میگذرونه",
+     "polarity": "negative",
+     "evidence": "direct",
+     "confidence": 0.68,
+     "status": "conflicting",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 592,
+      "date": "2024-02-01",
+      "reply_to": 590,
+      "thread_id": 590
+     },
+     "context_used": true
+    }
+   ],
+   "outdated": [],
+   "unverified": [
+    {
+     "claim_id": "187bffdafb861ec9",
+     "professor": "محمد غلامیان",
+     "course": null,
+     "aspect": "teaching",
+     "claim": "اگه بتونی خوشمزه بازیاشو تحمل کنی خوبه",
+     "polarity": "mixed",
+     "evidence": "direct",
+     "confidence": 0.643,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 594,
+      "date": "2024-02-01",
+      "reply_to": 590,
+      "thread_id": 590
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "a307b9c76f9e4f31",
+     "professor": "محمد غلامیان",
+     "course": null,
+     "aspect": "teaching",
+     "claim": "فقط درس نمیده",
+     "polarity": "negative",
+     "evidence": "direct",
+     "confidence": 0.643,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 740,
+      "date": "2024-02-01",
+      "reply_to": 736,
+      "thread_id": 712
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "cc1077c169ecacf7",
+     "professor": "محمد غلامیان",
+     "course": null,
+     "aspect": "grading",
+     "claim": "نمره هم اگه یچیزایی بنویسی پاست میکنه",
+     "polarity": "neutral",
+     "evidence": "direct",
+     "confidence": 0.605,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 772,
+      "date": "2024-02-01",
+      "reply_to": 768,
+      "thread_id": 762
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "3ac1d3da616dedbb",
+     "professor": "محمد غلامیان",
+     "course": null,
+     "aspect": "behavior",
+     "claim": "هر چی درس بده مزخرفه",
+     "polarity": "negative",
+     "evidence": "direct",
+     "confidence": 0.605,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 681,
+      "date": "2024-02-01",
+      "reply_to": 680,
+      "thread_id": 680
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "c668038fbe9205fa",
+     "professor": "محمد غلامیان",
+     "course": null,
+     "aspect": "teaching",
+     "claim": "من باهاش منطق داشتم چندجلسه‌ای که خودش تدریس کرد واقعا خوب درس داد",
+     "polarity": "positive",
+     "evidence": "direct",
+     "confidence": 0.605,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 745,
+      "date": "2024-02-01",
+      "reply_to": 742,
+      "thread_id": 712
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "61498c30c27e9839",
+     "professor": "محمد غلامیان",
+     "course": null,
+     "aspect": "availability",
+     "claim": "بعد که قرار شد درسو ارائه بدیم بد شد",
+     "polarity": "negative",
+     "evidence": "direct",
+     "confidence": 0.529,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 745,
+      "date": "2024-02-01",
+      "reply_to": 742,
+      "thread_id": 712
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "e243577a56663fa1",
+     "professor": "محمد غلامیان",
+     "course": "مبانی کارآفرینی",
+     "aspect": "teaching",
+     "claim": "غلامیان همون کارآفرینی زیادشه نمی‌دونم چطوری بهش دیفرانسیل اینا دادن",
+     "polarity": "neutral",
+     "evidence": "hearsay",
+     "confidence": 0.295,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 738,
+      "date": "2024-02-01",
+      "reply_to": 735,
+      "thread_id": 712
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "82e8fb14cb5a134b",
+     "professor": "محمد غلامیان",
+     "course": null,
+     "aspect": "teaching",
+     "claim": "رابطه‌ها رو من توضیحاتو چندتا استادو شنیدم به خوبی ایشون نبود",
+     "polarity": "negative",
+     "evidence": "hearsay",
+     "confidence": 0.295,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 745,
+      "date": "2024-02-01",
+      "reply_to": 742,
+      "thread_id": 712
+     },
+     "context_used": true
+    }
+   ],
+   "conflicts": [
+    {
+     "aspect": "teaching",
+     "positive": [
+      "7ae0ba35830efede"
+     ],
+     "negative": [
+      "0e0f4184930d9d02",
+      "fb71688101a62ed8"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    }
+   ]
+  },
+  "ابوالفضل تهرانیان": {
+   "verified": [
+    {
+     "claim_id": "caa83b3d8fb4fc46",
+     "professor": "ابوالفضل تهرانیان",
+     "course": null,
+     "aspect": "grading",
+     "claim": "من خودم با تهرانیانم حال میکردم",
+     "polarity": "positive",
+     "evidence": "direct",
+     "confidence": 0.68,
+     "status": "verified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 676,
+      "date": "2024-02-01",
+      "reply_to": 672,
+      "thread_id": 672
+     },
+     "context_used": true
+    }
+   ],
+   "conflicting": [],
+   "outdated": [],
+   "unverified": [
+    {
+     "claim_id": "a6d1b3643eea65ff",
+     "professor": "ابوالفضل تهرانیان",
+     "course": null,
+     "aspect": "grading",
+     "claim": "من فقط شانس اوردم تهرانیان و پاس کردم",
+     "polarity": "neutral",
+     "evidence": "direct",
+     "confidence": 0.605,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 678,
+      "date": "2024-02-01",
+      "reply_to": 676,
+      "thread_id": 672
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "06285d354c9e560e",
+     "professor": "ابوالفضل تهرانیان",
+     "course": null,
+     "aspect": "teaching",
+     "claim": "یه چیزی درس میده",
+     "polarity": "neutral",
+     "evidence": "direct",
+     "confidence": 0.605,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 956,
+      "date": "2024-02-01",
+      "reply_to": 954,
+      "thread_id": 916
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "8039d44f3179d42e",
+     "professor": "ابوالفضل تهرانیان",
+     "course": null,
+     "aspect": "grading",
+     "claim": "نه کلا خوب نمره نمیده",
+     "polarity": "negative",
+     "evidence": "direct",
+     "confidence": 0.605,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 655,
+      "date": "2024-02-01",
+      "reply_to": 651,
+      "thread_id": 638
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "d0dbaa15e02473df",
+     "professor": "ابوالفضل تهرانیان",
+     "course": null,
+     "aspect": "grading",
+     "claim": "خیلی بخونی میتونی ازش نمره بگیری",
+     "polarity": "positive",
+     "evidence": "direct",
+     "confidence": 0.567,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 956,
+      "date": "2024-02-01",
+      "reply_to": 954,
+      "thread_id": 916
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "fb82ddeb4bfd7d82",
+     "professor": "ابوالفضل تهرانیان",
+     "course": null,
+     "aspect": "grading",
+     "claim": "بالایی تا الان علوم ریاضی نداده معلوم نیست ولی پایینی شدیداً آدم با سواد ولی حساسیه باید در طول ترم بخونی یجا لغزش کنی ترم بعد مهمونشی",
+     "polarity": "mixed",
+     "evidence": "hearsay",
+     "confidence": 0.295,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 651,
+      "date": "2024-02-01",
+      "reply_to": 648,
+      "thread_id": 638
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "3d36222dbbfe21f3",
+     "professor": "ابوالفضل تهرانیان",
+     "course": null,
+     "aspect": "grading",
+     "claim": "استادای زن برای پسرا خوبن استادای مرد برای دخترا خوبن",
+     "polarity": "neutral",
+     "evidence": "hearsay",
+     "confidence": 0.246,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 651,
+      "date": "2024-02-01",
+      "reply_to": 648,
+      "thread_id": 638
+     },
+     "context_used": true
+    }
+   ],
+   "conflicts": []
+  },
+  "اسماعیل یوسفی": {
+   "verified": [
+    {
+     "claim_id": "0de49945e4776a73",
+     "professor": "اسماعیل یوسفی",
+     "course": null,
+     "aspect": "grading",
+     "claim": "نمره خودتو میده",
+     "polarity": "neutral",
+     "evidence": "direct",
+     "confidence": 0.68,
+     "status": "verified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 615,
+      "date": "2024-02-01",
+      "reply_to": 610,
+      "thread_id": 606
+     },
+     "context_used": true
+    }
+   ],
+   "conflicting": [],
+   "outdated": [],
+   "unverified": [
+    {
+     "claim_id": "1c00b4351aed530f",
+     "professor": "اسماعیل یوسفی",
+     "course": null,
+     "aspect": "grading",
+     "claim": "میگن ۱۰۰ درصد پاست میکنه",
+     "polarity": "neutral",
+     "evidence": "hearsay",
+     "confidence": 0.344,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 615,
+      "date": "2024-02-01",
+      "reply_to": 610,
+      "thread_id": 606
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "0527a70fbf01008c",
+     "professor": "اسماعیل یوسفی",
+     "course": null,
+     "aspect": "grading",
+     "claim": "میگن ۱۰۰ درصد پاست میکنه",
+     "polarity": "neutral",
+     "evidence": "hearsay",
+     "confidence": 0.246,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 613,
+      "date": "2024-02-01",
+      "reply_to": 610,
+      "thread_id": 606
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "2624febb9873b42e",
+     "professor": "اسماعیل یوسفی",
+     "course": "جبر خطی عددی",
+     "aspect": "grading",
+     "claim": "ترم پیش چطور نمره داد؟",
+     "polarity": "neutral",
+     "evidence": "hearsay",
+     "confidence": 0.234,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 606,
+      "date": "2024-02-01",
+      "reply_to": null,
+      "thread_id": 606
+     },
+     "context_used": false
+    }
+   ],
+   "conflicts": []
+  },
+  "حمید رسولی": {
+   "verified": [],
+   "conflicting": [],
+   "outdated": [],
+   "unverified": [
+    {
+     "claim_id": "b160cdd433fcead7",
+     "professor": "حمید رسولی",
+     "course": null,
+     "aspect": "grading",
+     "claim": "بد نمره میده",
+     "polarity": "negative",
+     "evidence": "hearsay",
+     "confidence": 0.295,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 611,
+      "date": "2024-02-01",
+      "reply_to": 600,
+      "thread_id": 600
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "705252281011412c",
+     "professor": "حمید رسولی",
+     "course": null,
+     "aspect": "grading",
+     "claim": "رسولی شنیدم بد نمره میده",
+     "polarity": "negative",
+     "evidence": "hearsay",
+     "confidence": 0.246,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 601,
+      "date": "2024-02-01",
+      "reply_to": 600,
+      "thread_id": 600
+     },
+     "context_used": true
+    }
+   ],
+   "conflicts": []
+  },
+  "فرهاد حسین زاده لطفی": {
+   "verified": [
+    {
+     "claim_id": "df809c83b4e53d84",
+     "professor": "فرهاد حسین زاده لطفی",
+     "course": null,
+     "aspect": "behavior",
+     "claim": "اخلاقیات لطفی بود",
+     "polarity": "positive",
+     "evidence": "direct",
+     "confidence": 0.68,
+     "status": "verified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 690,
+      "date": "2024-02-01",
+      "reply_to": 673,
+      "thread_id": 656
+     },
+     "context_used": true
+    }
+   ],
+   "conflicting": [],
+   "outdated": [],
+   "unverified": [
+    {
+     "claim_id": "3a2a13f6cba92ba4",
+     "professor": "فرهاد حسین زاده لطفی",
+     "course": null,
+     "aspect": "attendance",
+     "claim": "فامیلیش حسین زاده نبود ولی خود امینی برا کلاس ما ۳ جلسه اومد",
+     "polarity": "negative",
+     "evidence": "direct",
+     "confidence": 0.605,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 704,
+      "date": "2024-02-01",
+      "reply_to": 697,
+      "thread_id": 656
+     },
+     "context_used": true
+    },
+    {
+     "claim_id": "f578618d621e143a",
+     "professor": "فرهاد حسین زاده لطفی",
+     "course": null,
+     "aspect": "attendance",
+     "claim": "اخلاقیات لطفی بود",
+     "polarity": "neutral",
+     "evidence": "direct",
+     "confidence": 0.529,
+     "status": "unverified",
+     "terms": [
+      "1404"
+     ],
+     "source": {
+      "export": "result.json",
+      "message_id": 704,
+      "date": "2024-02-01",
+      "reply_to": 697,
+      "thread_id": 656
+     },
+     "context_used": true
+    }
+   ],
+   "conflicts": []
+  }
+ }
+}
