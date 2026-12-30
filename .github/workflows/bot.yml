@@ -138,6 +138,10 @@ jobs:
             exit 1
           fi
 
+      - name: Health check and heartbeat
+        continue-on-error: true
+        run: python scripts/health_probe.py --soft
+
       - name: Run Bale Bot
         env:
           BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}

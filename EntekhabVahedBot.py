@@ -761,21 +761,36 @@ def main() -> None:
         log.error("متغیر محیطی BALE_BOT_TOKEN تنظیم نشده است.")
         raise SystemExit(1)
 
-    app = BaleApplication(
-        BALE_BOT_TOKEN,
-        handler=dispatch_update,
-        error_handler=on_error,
-        on_startup=on_startup,
-    )
+    import resilience
 
-    # آمادگی سرویس صوتی و مدل تا اجرای on_startup معلوم نیست؛ همان‌جا هم لاگ می‌شود.
-    log.info(
-        "🚀 ربات فعال شد | تحلیل خودکار با مدل: %s | ویس: %s",
-        "فعال" if AI_ANALYSIS else "خاموش (AI_ANALYSIS=0)",
-        "فعال" if voice.available() else "غیرفعال (edge-tts نصب نیست)",
-    )
-    # راه‌اندازی اجباری با تلاش دوباره: خطای لحظه‌ای شبکه نباید ربات را برای ساعت‌ها بخوابد.
-    _run_polling_with_retries(app)
+    try:
+        with resilience.InstanceLock():
+            status = resilience.health_check(
+                Path(__file__).resolve().parent,
+                token_env="BALE_BOT_TOKEN",
+                ollama_host=llm.OLLAMA_HOST,
+                logger=resilience.StructuredLogger(),
+            )
+            if not status.ok:
+                log.warning("بررسی سلامت با هشدار مواجه شد: %s", status.checks)
+
+            app = BaleApplication(
+                BALE_BOT_TOKEN,
+                handler=dispatch_update,
+                error_handler=on_error,
+                on_startup=on_startup,
+            )
+
+            # آمادگی سرویس صوتی و مدل تا اجرای on_startup معلوم نیست؛ همان‌جا هم لاگ می‌شود.
+            log.info(
+                "🚀 ربات فعال شد | تحلیل خودکار با مدل: %s | ویس: %s",
+                "فعال" if AI_ANALYSIS else "خاموش (AI_ANALYSIS=0)",
+                "فعال" if voice.available() else "غیرفعال (edge-tts نصب نیست)",
+            )
+            # راه‌اندازی اجباری با تلاش دوباره: خطای لحظه‌ای شبکه نباید ربات را برای ساعت‌ها بخوابد.
+            _run_polling_with_retries(app)
+    except resilience.AlreadyRunning:
+        log.warning("نمونهٔ دیگری از ربات قفل تک‌نمونه‌ای را در اختیار دارد؛ خروج تمیز.")
 
 
 if __name__ == "__main__":
