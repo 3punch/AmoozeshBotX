@@ -96,6 +96,19 @@ OLLAMA_HOST=http://127.0.0.1:11434 MODEL_NAME=qwen3.5:4b python distill.py
 اجازه می‌دهد بدون خواندن متن خام چندهزار کاراکتری، پاسخ دقیق بدهد.
 فایل `professors_candidates.json` میانجی است و در `.gitignore` قرار دارد.
 
+### LoRA اختیاری (تقویت قالب و وفاداری مدل کوچک)
+
+اگر بخواهید مدل ۲B علاوه بر RAG، «شکل پاسخ» را هم یاد بگیرد:
+
+```bash
+python build_lora_dataset.py       # ۱۴۱ نمونهٔ مستند (فقط از دادهٔ تقطیرشده و جدول دروس)
+python train_lora.py               # QLoRA/LoRA روی google/gemma-3-2b-it (HF_TOKEN لازم است)
+```
+
+همهٔ پاسخ‌ها از `deep.verify_analysis_text` عبور می‌کنند تا ساعت/سال/امتیاز
+ساختگی وارد دیتاست نشود. LoRA **جایگزین RAG نیست**؛ حقایق هر ترم باید از
+`distilled_professors.json` و جدول دروس بیایند. وزن adapterها در `.gitignore` است.
+
 ## تست و CI
 
 ```bash
