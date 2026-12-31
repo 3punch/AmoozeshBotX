@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 DEFAULT_PATH = Path(os.getenv("KNOWLEDGE_INDEX", "knowledge_index.json"))
@@ -54,6 +55,13 @@ def _norm(text: str) -> str:
     )
 
 
+def _name_key(text: str) -> str:
+    """کلید مقایسه‌ی نام استاد؛ واریانت‌های نگارشی فارسی/عربی را یکی می‌کند."""
+    value = _norm(text).replace("ئ", "ی").replace("ة", "ه")
+    value = value.replace("آ", "ا").replace("أ", "ا").replace("إ", "ا")
+    return re.sub(r"\s+", " ", value).strip()
+
+
 def wanted_aspects(query: str) -> set[str]:
     q = _norm(query)
     return {aspect for aspect, words in ASPECT_KEYWORDS.items() if any(_norm(w) in q for w in words)}
@@ -65,12 +73,14 @@ EVIDENCE_LABEL = {"direct": "تجربهٔ مستقیم", "form": "فرم است�
 def claim_line(claim: dict, label: str = "") -> str:
     src = claim.get("source") or {}
     date = src.get("date", "")
-    mid = src.get("message_id", "?")
+    mid = src.get("message_id")
     conf = claim.get("confidence", 0)
     ev = EVIDENCE_LABEL.get(claim.get("evidence", ""), "")
     prefix = f"[{label}" if label else "["
+    source_part = f"پیام #{mid}" if mid else src.get("export") or "بدون شناسه"
     ev_part = f" | {ev}" if ev else ""
-    return f"{prefix} {date} | پیام #{mid}{ev_part} | اطمینان {conf:.2f}] {claim.get('claim', '')}"
+    date_part = f"{date} | " if date else ""
+    return f"{prefix} {date_part}{source_part}{ev_part} | اطمینان {conf:.2f}] {claim.get('claim', '')}"
 
 
 def build_claim_context(query: str, professor_names: list[str], max_chars: int = 2400, path: str | Path | None = None) -> tuple[str, dict]:
@@ -79,12 +89,17 @@ def build_claim_context(query: str, professor_names: list[str], max_chars: int =
         return "", {"claims": 0, "conflicts": 0, "sources": []}
 
     aspects = wanted_aspects(query)
-    q = _norm(query)
     blocks: list[str] = []
     stats = {"claims": 0, "conflicts": 0, "sources": []}
 
+    profiles = index.get("profiles", {}) or {}
+    by_key = {_name_key(key): key for key in profiles}
     for name in professor_names:
-        profile = index.get("profiles", {}).get(name)
+        profile = profiles.get(name)
+        if not profile:
+            # نام در professors.txt و ایندکس ممکن است در «ئ/ی» یا «ك/ک» تفاوت داشته باشد.
+            alt = by_key.get(_name_key(name))
+            profile = profiles.get(alt) if alt else None
         if not profile:
             continue
         verified = profile.get("verified", [])

@@ -104,7 +104,7 @@ if [ "$free_gib" -lt "$MIN_DISK_GIB" ]; then
   fail "فضای آزاد ${free_gib}GiB است؛ برای دانلود «$MODEL_NAME» حداقل ${MIN_DISK_GIB}GiB لازم است."
 fi
 info "دانلود یک‌باره‌ی «$MODEL_NAME» شروع شد (فضای آزاد: ${free_gib}GiB)…"
-timeout 600 ollama pull "$MODEL_NAME" || fail "دانلود مدل «$MODEL_NAME» ناموفق بود یا بیش از حد طول کشید."
+timeout 840 ollama pull "$MODEL_NAME" || fail "دانلود مدل «$MODEL_NAME» ناموفق بود یا بیش از حد طول کشید."
 
 ollama show "$MODEL_NAME" >/dev/null 2>&1 || fail \
   "مدل «$MODEL_NAME» بعد از دانلود در Ollama دیده نمی‌شود."

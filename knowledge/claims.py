@@ -9,13 +9,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import threading
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date
 from pathlib import Path
 
 import requests
@@ -94,7 +92,9 @@ def is_candidate(msg: ConversationMessage, known_names: set[str], name_keys: lis
         return False
     if len(msg.text) < 90 and not has_opinion:
         return False
-    if all(q in msg.text for q in QUESTION_MARKERS) and not any(k in msg.text for k in ("خوب", "بد", "سخت", "راحت", "افتضاح", "داشتم")):
+    if any(q in msg.text for q in QUESTION_MARKERS) and not any(
+        k in msg.text for k in ("خوب", "بد", "سخت", "راحت", "افتضاح", "داشتم")
+    ):
         return False
     # نام استاد در پیام یا در بستر مکالمه آمده باشد
     hay = " ".join(tokens + [a["text"] for a in msg.ancestors])
@@ -257,8 +257,8 @@ def validate_claim(
     elif aspect in TIME_SENSITIVE and msg.date < OUTDATED_BEFORE:
         status = "outdated"
 
-    claim_id = hashlib.sha1(
-        f"{msg.message_id}|{professor}|{aspect}|{normalize_claim(claim_text)}".encode("utf-8")
+    claim_id = hashlib.sha1(  # noqa: S324 - شناسه‌ی کوتاه غیرامنیتی برای ادعا
+        f"{msg.message_id}|{professor}|{aspect}|{normalize_claim(claim_text)}".encode()
     ).hexdigest()[:16]
     return {
         "claim_id": claim_id,
@@ -383,9 +383,16 @@ def build_index(claims: list[dict], teacher_model: str, export_name: str) -> dic
     conflict_count = 0
     for name, groups in buckets.items():
         conflicts = []
+        # ادعاهای «conflicting» ذخیره‌شده هم دوباره بررسی می‌شوند تا build_index
+        # تکرارپذیر باشد و تعارض‌ها پس از بازسازی ایندکس از بین نروند.
+        active = groups.get("verified", []) + groups.get("conflicting", [])
+        for c in active:
+            c["status"] = "verified"
+        groups["verified"] = active
+        groups["conflicting"] = []
         for aspect in ASPECTS:
-            pos = [c for c in groups.get("verified", []) if c["aspect"] == aspect and c["polarity"] == "positive"]
-            neg = [c for c in groups.get("verified", []) if c["aspect"] == aspect and c["polarity"] == "negative"]
+            pos = [c for c in active if c["aspect"] == aspect and c["polarity"] == "positive"]
+            neg = [c for c in active if c["aspect"] == aspect and c["polarity"] == "negative"]
             if pos and neg:
                 conflict_count += 1
                 for c in pos + neg:

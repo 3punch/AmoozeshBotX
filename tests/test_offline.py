@@ -548,7 +548,7 @@ def test_end_to_end():
     old_run_deep = bot.run_deep
     ctx = types.SimpleNamespace(bot=types.SimpleNamespace(id=1, username="amoozeshbot"))
     try:
-        # ۱) هیچ مدلی در دسترس نیست ⇒ پاسخ فوری از داده (کاربر بی‌پاسخ نمی‌ماند)
+        # ۱) هیچ مدلی در دسترس نیست ⇒ پیام صریح خطا، نه quick answer
         bot.analysis_provider = lambda: None
 
         def run_deep_must_not_run(*_a, **_kw):
@@ -557,7 +557,12 @@ def test_end_to_end():
         bot.run_deep = run_deep_must_not_run
         msg_fast = FakeMessage("استاد آذر ابوالقاسمی چطور استادی هستن")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_fast), ctx))
-        check("بدون مدل، پاسخ داده رسید", "ارفاق" in msg_fast.answers[-1], str(msg_fast.sent))
+        check(
+            "بدون مدل، quick answer فرستاده نشد",
+            msg_fast.answers[-1] == bot.MODEL_UNAVAILABLE_MESSAGE
+            and "ارفاق" not in msg_fast.answers[-1],
+            str(msg_fast.sent),
+        )
         check("پیام «در حال تحلیل» پاک شد", msg_fast.placeholders[0].deleted == 1)
         check(
             "هیچ دکمه‌ی inline (تحلیل/API/لغو) زیر پاسخ نیست",
@@ -572,8 +577,6 @@ def test_end_to_end():
         async def fake_run_deep(store, query, provider="api", user_id=None):
             queries.append((query, provider))
             return bot.compose_deep_text(
-                store,
-                query,
                 {
                     "ok": True,
                     "text": (
@@ -597,8 +600,7 @@ def test_end_to_end():
             reply[:60],
         )
         check("تحلیل مدل در پاسخ هست", "کم‌ریسک‌تری" in reply)
-        check("داده‌ی پایه ضمیمه شد", "📊 داده‌ی پایه" in reply)
-        check("حکم داده‌ی قطعی هم دیده می‌شود", "🎯 حکم داده (بدون مدل)" in reply, reply[-120:])
+        check("quick answer ضمیمه نشد", "📊 داده‌ی پایه" not in reply and "🎯 حکم داده" not in reply)
         check("نام فنی مدل به کاربر نشان داده نمی‌شود", "test/model-1" not in reply)
         check(
             "منوی پایین چت (کلید ویس) همراه پاسخ است",
@@ -608,21 +610,19 @@ def test_end_to_end():
         # ۳) مدل خطا داد ⇒ پاسخ معتبر داده بدون سروصدا رد نمی‌شود
         async def failing_run_deep(store, query, provider="api", user_id=None):
             return bot.compose_deep_text(
-                store,
-                query,
-                {"ok": False, "text": "", "reason": "کلید نامعتبر", "model_failed": True},
+                {"ok": False, "text": "", "reason": "کلید نامعتبر", "model_failed": True}
             )
 
         bot.run_deep = failing_run_deep
         msg_err = FakeMessage("استاد ایزدیخواه چطوره؟")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_err), ctx))
         check(
-            "خطای مدل ⇒ پاسخ داده‌ی معتبر رسید",
-            "ایزدیخواه" in msg_err.answers[-1] and "⚠️" not in msg_err.answers[-1],
+            "خطای مدل ⇒ quick answer فرستاده نشد و پیام خطا رسید",
+            msg_err.answers[-1].startswith("⚠️") and "ایزدیخواه" not in msg_err.answers[-1],
             msg_err.answers[-1][:80],
         )
 
-        # ۴) مدل چیزی نداد و داده هم نبود ⇒ راهنما، نه سکوت
+        # ۴) مدل چیزی نداد ⇒ پیام خطای صریح، نه سکوت و نه quick answer
         async def empty_run_deep(*_a, **_kw):
             return "⚠️ تحلیل با مدل ممکن نشد (پاسخ خالی)."
 
@@ -630,8 +630,8 @@ def test_end_to_end():
         msg5 = FakeMessage("سیب زمینی چند؟")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg5), ctx))
         check(
-            "پرسش بی‌داده پاسخ صریح «پیدا نکردم» گرفت",
-            "پیدا نکردم" in msg5.answers[-1],
+            "پرسش بی‌داده پیام خطا گرفت",
+            "⚠️" in msg5.answers[-1] and "🎯" not in msg5.answers[-1],
             str(msg5.answers),
         )
 
@@ -801,20 +801,19 @@ def test_api_analysis_end_to_end():
         reply = msg.answers[-1]
         check("پیام معمولی خودکار تحلیل شد", "🤖 تحلیل با مدل هوش مصنوعی" in reply, reply[:60])
         check("خروجی، تحلیل مدل است", "کم‌ریسک‌تری" in reply)
-        check("داده‌ی پایه برای شفافیت ضمیمه شد", "📊 داده‌ی پایه" in reply)
-        check("حکم داده زیر تحلیل می‌آید", "🎯 حکم داده (بدون مدل)" in reply, reply[-160:])
+        check("quick answer ضمیمه نشد", "📊 داده‌ی پایه" not in reply and "🎯 حکم داده" not in reply)
         check("نام فنی مدل نمایش داده نمی‌شود", "test/model-1" not in reply)
         check(
             "هیچ دکمه‌ی inline ساخته نشد",
             all(not hasattr(m, "inline_keyboard") for m in msg.markups if m is not None),
         )
 
-        # ۲) خطای سرویس ⇒ پاسخ داده معتبر (بی‌پاسخ نمی‌ماند)
+        # ۲) خطای سرویس ⇒ پیام خطا، نه quick answer
         FakeOpenAI.mode = "401"
         msg_err = FakeMessage("غلامیان یا تهرانیان؟")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_err), ctx))
         err_reply = msg_err.answers[-1]
-        check("خطای سرویس پاسخ داده داد", "⚖️" in err_reply, err_reply[:80])
+        check("خطای سرویس پیام خطا داد", err_reply.startswith("⚠️"), err_reply[:80])
         check(
             "پیام خطای خام سرویس به کاربر نشان داده نمی‌شود",
             "401" not in err_reply and "کلید نامعتبر" not in err_reply,
@@ -822,13 +821,13 @@ def test_api_analysis_end_to_end():
         )
         FakeOpenAI.mode = "ok"
 
-        # ۳) بدون کلید (و بدون Ollama) ⇒ پاسخ داده، بدون تلاش برای تحلیل
+        # ۳) بدون کلید (و بدون Ollama) ⇒ پیام در دسترس نبودن مدل، نه quick answer
         api_llm.API_KEY = ""
         msg_nb = FakeMessage("استاد ابوالقاسمی")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_nb), ctx))
         nb_reply = msg_nb.answers[-1]
-        check("بدون کلید پاسخ داده رسید", "ابوالقاسمی" in nb_reply, nb_reply[:80])
-        check("بدون کلید تحلیلی ادعا نمی‌شود", "تحلیل با مدل" not in nb_reply)
+        check("بدون کلید quick answer فرستاده نشد", "ابوالقاسمی" not in nb_reply, nb_reply[:80])
+        check("بدون کلید پیام در دسترس نبودن مدل آمد", nb_reply == bot.MODEL_UNAVAILABLE_MESSAGE)
     finally:
         (
             api_llm.API_BASE_URL,
@@ -854,8 +853,8 @@ def test_workflows():
         "runs-on: [self-hosted, amoozesh-bot]" not in yml,
     )
     check(
-        "مدل محلی کوچک برای تحلیل تنظیم شده",
-        "MODEL_NAME: gemma3:2b" in yml,
+        "مدل محلی برای تحلیل تنظیم شده",
+        "MODEL_NAME: gemma3:4b" in yml,
     )
     check(
         "تحلیل خودکار با مدل روشن است و هیچ حالت انتخابی نمانده",
@@ -886,15 +885,17 @@ def test_workflows():
         and 'BOT_JOB_MINUTES: "345"' in yml
         and "timeout-minutes: 355" in yml,
     )
-    check("push نمونه‌ی فعال را قطع نمی‌کند", "branches: [main]" not in yml)
+    check(
+        "push روی main اجرای تازه را در صف می‌گذارد و نمونه‌ی فعال را قطع نمی‌کند",
+        "branches: [main]" in yml and "cancel-in-progress: false" in yml,
+    )
     check(
         "آماده‌سازی مدل از اسکریپت دائمی runner استفاده می‌کند",
         "bash scripts/ensure_ollama_model.sh" in yml,
     )
     check(
-        "نبود مدل polling را متوقف نمی‌کند",
-        "Ensure local AI model is available (optional)" in yml
-        and "continue-on-error: true" in yml
+        "مدل محلی پیش از اجرای ربات آماده می‌شود",
+        "Ensure local AI model is available" in yml
         and "bash scripts/ensure_ollama_model.sh" in yml,
     )
 

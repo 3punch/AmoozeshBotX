@@ -19,6 +19,7 @@ from knowledge.claims import (  # noqa: E402
     _canon_entity,
     build_index,
     extract_all,
+    is_candidate,
     validate_claim,
 )
 from knowledge.conversation import ConversationMessage, context_block, load_conversation  # noqa: E402
@@ -193,6 +194,20 @@ class TestClaims(unittest.TestCase):
             self.assertEqual(teacher2.calls, 0)
             self.assertEqual(len(second), 2)
 
+    def test_question_only_message_is_not_candidate(self):
+        msg = ConversationMessage(
+            message_id=43,
+            date="2026-02-01",
+            year="2026",
+            sender="user_abcd",
+            text="استاد رسولی ترم پیش چطور نمره میداد؟ کسی میدونه؟",
+            reply_to=None,
+            thread_id=43,
+            depth=0,
+            source={"export": "result.json", "message_id": 43, "date": "2026-02-01"},
+        )
+        self.assertFalse(is_candidate(msg, self.names, [("رسولی", "حمید رسولی")]))
+
     def test_build_index_marks_conflicts(self):
         pos = validate_claim(
             {
@@ -292,6 +307,37 @@ class TestRAG(unittest.TestCase):
             text2, _ = build_claim_context("نمره دهی؟", ["حمید رسولی"], path=path)
             self.assertIn("تجربهٔ تازه", text2)
             self.assertNotIn("تعارض", text2)
+
+    def test_name_variants_resolve_to_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "knowledge_index.json"
+            idx = {
+                "schema_version": 2,
+                "profiles": {
+                    "بیژن رحمانی پرچکلایی": {
+                        "verified": [
+                            {
+                                "claim_id": "a",
+                                "status": "verified",
+                                "aspect": "grading",
+                                "polarity": "positive",
+                                "confidence": 0.9,
+                                "evidence": "direct",
+                                "claim": "نمره خوبی می‌دهد",
+                                "source": {"date": "2026-02-01", "message_id": 1},
+                            }
+                        ],
+                        "conflicting": [],
+                        "conflicts": [],
+                        "unverified": [],
+                        "outdated": [],
+                    }
+                },
+            }
+            path.write_text(json.dumps(idx, ensure_ascii=False), encoding="utf-8")
+            text, stats = build_claim_context("نمره دهی؟", ["بیژن رحمانی پرچکلائی"], path=path)
+            self.assertIn("نمره خوبی می‌دهد", text)
+            self.assertEqual(stats["claims"], 1)
 
     def test_aspects_and_labels(self):
         self.assertIn("grading", wanted_aspects("نمره دهیش چطوره؟"))

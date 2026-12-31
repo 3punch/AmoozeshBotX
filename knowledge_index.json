@@ -1,13 +1,13 @@
 {
  "schema_version": 2,
- "generated_at": "2026-12-31T00:59:46",
+ "generated_at": "2026-12-31T10:23:57",
  "teacher_model": "qwen3.5:4b",
- "source_export": "result.json",
+ "source_export": "result.json + professors.txt",
  "counts": {
-  "claims": 1379,
-  "profiles": 44,
+  "claims": 1384,
+  "profiles": 45,
   "conflicts": 49,
-  "verified": 686,
+  "verified": 691,
   "conflicting": 465,
   "outdated": 22,
   "unverified": 206
@@ -3720,30 +3720,39 @@
    ],
    "conflicts": [
     {
-     "aspect": "availability",
+     "aspect": "teaching",
      "positive": [
-      "88afe37caf100765",
-      "70c67f2a76ea6369"
+      "7ae0ba35830efede",
+      "c668038fbe9205fa",
+      "f421e325de2c75ec",
+      "ce1e122f1a8aecef",
+      "569876b81f471af1",
+      "c47798ebc6ca20a4",
+      "f7da7b8c76fa5fee",
+      "4e725a3d028d3595",
+      "544e023bc526d85a",
+      "f47c246e597ce7a7",
+      "ce757b6ad6ca82bb",
+      "eacb17b607784ff9",
+      "d88990df2a48f51c",
+      "c10963cc4b815299",
+      "2a846d6b4556902a",
+      "2ab253b669fbc5ee",
+      "fe6c89e0679471e0",
+      "246df787cfdce65b",
+      "9a88f9f0003e1de0",
+      "bd0d97b66de5f5b5"
      ],
      "negative": [
-      "33eb6d217975d9ff",
-      "edd37974dc0466de",
-      "7c12fb57985739f2",
-      "8dfff28cd4f791a2",
-      "7581c4f4854a67b8",
-      "a6392266b13e6444",
-      "591ca502ddebca0a",
-      "e5ffa832481ce196"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
-     "aspect": "schedule",
-     "positive": [
-      "f314344a7bdf7b3c"
-     ],
-     "negative": [
-      "bd878e8d8d30e4c4"
+      "fb71688101a62ed8",
+      "0e0f4184930d9d02",
+      "6c3a85e26f0373e0",
+      "a307b9c76f9e4f31",
+      "fd85350b8418c5bb",
+      "539c4608ae3aa22a",
+      "423c6d68d4279af0",
+      "6d605a7b0c06093d",
+      "0e07e0dda02e3857"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     },
@@ -3789,20 +3798,6 @@
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     },
     {
-     "aspect": "attendance",
-     "positive": [
-      "f90db5446e8b6b94",
-      "86070719e9bc5634"
-     ],
-     "negative": [
-      "f296b1a89f1c4aac",
-      "711cd49e47b8da25",
-      "6dfdbd51e109c586",
-      "d462311652b5b3f2"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
      "aspect": "behavior",
      "positive": [
       "2c62a492fdd69054",
@@ -3830,39 +3825,44 @@
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     },
     {
-     "aspect": "teaching",
+     "aspect": "attendance",
      "positive": [
-      "7ae0ba35830efede",
-      "c668038fbe9205fa",
-      "f421e325de2c75ec",
-      "ce1e122f1a8aecef",
-      "569876b81f471af1",
-      "c47798ebc6ca20a4",
-      "f7da7b8c76fa5fee",
-      "4e725a3d028d3595",
-      "544e023bc526d85a",
-      "f47c246e597ce7a7",
-      "ce757b6ad6ca82bb",
-      "eacb17b607784ff9",
-      "d88990df2a48f51c",
-      "c10963cc4b815299",
-      "2a846d6b4556902a",
-      "2ab253b669fbc5ee",
-      "fe6c89e0679471e0",
-      "246df787cfdce65b",
-      "9a88f9f0003e1de0",
-      "bd0d97b66de5f5b5"
+      "f90db5446e8b6b94",
+      "86070719e9bc5634"
      ],
      "negative": [
-      "fb71688101a62ed8",
-      "0e0f4184930d9d02",
-      "6c3a85e26f0373e0",
-      "a307b9c76f9e4f31",
-      "fd85350b8418c5bb",
-      "539c4608ae3aa22a",
-      "423c6d68d4279af0",
-      "6d605a7b0c06093d",
-      "0e07e0dda02e3857"
+      "f296b1a89f1c4aac",
+      "711cd49e47b8da25",
+      "6dfdbd51e109c586",
+      "d462311652b5b3f2"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
+     "aspect": "schedule",
+     "positive": [
+      "f314344a7bdf7b3c"
+     ],
+     "negative": [
+      "bd878e8d8d30e4c4"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
+     "aspect": "availability",
+     "positive": [
+      "88afe37caf100765",
+      "70c67f2a76ea6369"
+     ],
+     "negative": [
+      "33eb6d217975d9ff",
+      "edd37974dc0466de",
+      "7c12fb57985739f2",
+      "8dfff28cd4f791a2",
+      "7581c4f4854a67b8",
+      "a6392266b13e6444",
+      "591ca502ddebca0a",
+      "e5ffa832481ce196"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     }
@@ -5816,6 +5816,19 @@
    ],
    "conflicts": [
     {
+     "aspect": "teaching",
+     "positive": [
+      "b5f68ac379a186fd",
+      "033a04045712f631",
+      "c8f0bc352d57a2b2"
+     ],
+     "negative": [
+      "88482e87483fd380",
+      "bc34f20f0fdff82c"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
      "aspect": "availability",
      "positive": [
       "047524eca733e593",
@@ -5826,19 +5839,6 @@
       "ad8a21a91bc4eb79",
       "e72fbeebbf868da4",
       "5ce4448574f2dde4"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
-     "aspect": "teaching",
-     "positive": [
-      "b5f68ac379a186fd",
-      "033a04045712f631",
-      "c8f0bc352d57a2b2"
-     ],
-     "negative": [
-      "88482e87483fd380",
-      "bc34f20f0fdff82c"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     }
@@ -11267,14 +11267,37 @@
    ],
    "conflicts": [
     {
-     "aspect": "availability",
+     "aspect": "teaching",
      "positive": [
-      "99ae5219be6a2732"
+      "628afde6b95ab550",
+      "b6269ec57d9843f7",
+      "f1faabb97a2c9e52",
+      "9e7d556c14b503c1",
+      "21a21c4bd9fd638c"
      ],
      "negative": [
-      "e0cf0edad322b084",
-      "81501c0243eea348",
-      "3abed2b860a070d2"
+      "a03e68f0eada2bd1",
+      "de41c9edd7ba39d7",
+      "6c793c4bbe2a9769",
+      "dac651e717f0b68a",
+      "e4caa0187e6ae216",
+      "784e98202c9f4397",
+      "585efb312e83d9f5",
+      "157d4c14d30dd403",
+      "c5ddc20c8c7ff3f9",
+      "94100f45476af1b9",
+      "045d249a390342ba"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
+     "aspect": "exam",
+     "positive": [
+      "4ae07ad184350e10",
+      "78c297476cdb3c32"
+     ],
+     "negative": [
+      "325683e33977a235"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     },
@@ -11323,17 +11346,6 @@
       "bc91fc50658b0dce",
       "98f9ca58bd488369",
       "3bb0ea63c1a9f676"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
-     "aspect": "exam",
-     "positive": [
-      "4ae07ad184350e10",
-      "78c297476cdb3c32"
-     ],
-     "negative": [
-      "325683e33977a235"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     },
@@ -11407,26 +11419,14 @@
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     },
     {
-     "aspect": "teaching",
+     "aspect": "availability",
      "positive": [
-      "628afde6b95ab550",
-      "b6269ec57d9843f7",
-      "f1faabb97a2c9e52",
-      "9e7d556c14b503c1",
-      "21a21c4bd9fd638c"
+      "99ae5219be6a2732"
      ],
      "negative": [
-      "a03e68f0eada2bd1",
-      "de41c9edd7ba39d7",
-      "6c793c4bbe2a9769",
-      "dac651e717f0b68a",
-      "e4caa0187e6ae216",
-      "784e98202c9f4397",
-      "585efb312e83d9f5",
-      "157d4c14d30dd403",
-      "c5ddc20c8c7ff3f9",
-      "94100f45476af1b9",
-      "045d249a390342ba"
+      "e0cf0edad322b084",
+      "81501c0243eea348",
+      "3abed2b860a070d2"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     }
@@ -13886,6 +13886,35 @@
    ],
    "conflicts": [
     {
+     "aspect": "teaching",
+     "positive": [
+      "015cc575540363a8",
+      "e393148c1fe16443",
+      "b96788451d8b7ba8",
+      "ea87764c9a33edcc",
+      "b42e439cd78e11b3",
+      "8d699a44feca096b",
+      "e3a6e0f5dd67f587",
+      "4aff3b02c89cc1d5",
+      "3ccb82db37ddad03"
+     ],
+     "negative": [
+      "6b89bd603a1582a9",
+      "86ae7666f18a0921"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
+     "aspect": "exam",
+     "positive": [
+      "f00695d548ff24e3"
+     ],
+     "negative": [
+      "66c562a208612169"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
      "aspect": "grading",
      "positive": [
       "6f13ad54f38d4f19",
@@ -13916,16 +13945,6 @@
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     },
     {
-     "aspect": "exam",
-     "positive": [
-      "f00695d548ff24e3"
-     ],
-     "negative": [
-      "66c562a208612169"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
      "aspect": "behavior",
      "positive": [
       "df809c83b4e53d84"
@@ -13933,25 +13952,6 @@
      "negative": [
       "5903e1210b68776b",
       "36cbc9a0d1d37318"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
-     "aspect": "teaching",
-     "positive": [
-      "015cc575540363a8",
-      "e393148c1fe16443",
-      "b96788451d8b7ba8",
-      "ea87764c9a33edcc",
-      "b42e439cd78e11b3",
-      "8d699a44feca096b",
-      "e3a6e0f5dd67f587",
-      "4aff3b02c89cc1d5",
-      "3ccb82db37ddad03"
-     ],
-     "negative": [
-      "6b89bd603a1582a9",
-      "86ae7666f18a0921"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     }
@@ -18091,6 +18091,22 @@
    ],
    "conflicts": [
     {
+     "aspect": "teaching",
+     "positive": [
+      "8f6b273eba2c4939",
+      "be4eb17b75234451"
+     ],
+     "negative": [
+      "dffb7a327e5ee678",
+      "8f7c5179cf5caa77",
+      "1576db92bcd44af6",
+      "3fa8f8487f689ea2",
+      "d38895849785cc47",
+      "62529830f63ef4b5"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
      "aspect": "behavior",
      "positive": [
       "b37cd97351d6bc15"
@@ -18108,22 +18124,6 @@
       "4bae731afbdedcd8",
       "4b5c833513f295ad",
       "80ea7aa2f5d0fe25"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
-     "aspect": "teaching",
-     "positive": [
-      "8f6b273eba2c4939",
-      "be4eb17b75234451"
-     ],
-     "negative": [
-      "dffb7a327e5ee678",
-      "8f7c5179cf5caa77",
-      "1576db92bcd44af6",
-      "3fa8f8487f689ea2",
-      "d38895849785cc47",
-      "62529830f63ef4b5"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     }
@@ -18821,6 +18821,16 @@
    ],
    "conflicts": [
     {
+     "aspect": "other",
+     "positive": [
+      "7bef0f82bd8f8046"
+     ],
+     "negative": [
+      "28b25f1bfded8e89"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
      "aspect": "availability",
      "positive": [
       "4b9d7c00b9b4f221",
@@ -18829,16 +18839,6 @@
      "negative": [
       "5886576ff403026d",
       "283d0f12ae5e1cab"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
-     "aspect": "other",
-     "positive": [
-      "7bef0f82bd8f8046"
-     ],
-     "negative": [
-      "28b25f1bfded8e89"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     }
@@ -20212,6 +20212,19 @@
    ],
    "conflicts": [
     {
+     "aspect": "teaching",
+     "positive": [
+      "9bbb787ca80b3ab1"
+     ],
+     "negative": [
+      "d24bb848b8997a60",
+      "f1bc52b678a9e617",
+      "9aa6fb33782b7666",
+      "f5a570333118b93d"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
      "aspect": "grading",
      "positive": [
       "e4e7623914111128",
@@ -20237,19 +20250,6 @@
      "negative": [
       "68a8ef1e212ec9db",
       "e233bc33067a8b59"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
-     "aspect": "teaching",
-     "positive": [
-      "9bbb787ca80b3ab1"
-     ],
-     "negative": [
-      "d24bb848b8997a60",
-      "f1bc52b678a9e617",
-      "9aa6fb33782b7666",
-      "f5a570333118b93d"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     }
@@ -22093,6 +22093,16 @@
    ],
    "conflicts": [
     {
+     "aspect": "behavior",
+     "positive": [
+      "78a1a720b4c214df"
+     ],
+     "negative": [
+      "3d066115fb202439"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
      "aspect": "attendance",
      "positive": [
       "170975ab7bded69d"
@@ -22103,16 +22113,6 @@
       "beb0bb86edbebe55",
       "61c675b7fc050754",
       "aba61ebb19da950f"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
-     "aspect": "behavior",
-     "positive": [
-      "78a1a720b4c214df"
-     ],
-     "negative": [
-      "3d066115fb202439"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     }
@@ -24925,6 +24925,32 @@
    ],
    "conflicts": [
     {
+     "aspect": "teaching",
+     "positive": [
+      "3aa9be849fdfa0a8",
+      "60d8e93f67c48c34",
+      "f6ea548273c6c78e"
+     ],
+     "negative": [
+      "66d361af447f7b7a",
+      "5da72042446e3ba9",
+      "59313a5dfd5490b7",
+      "b8b351538ac7e3bc",
+      "82ebad1322462c83",
+      "4bcf86c59c17e112",
+      "4a9fa59036094596",
+      "6d2f8f61ff27de94",
+      "0a135ab595ba2af2",
+      "24ee88303d31ca5c",
+      "a296763882a3c9e1",
+      "62536d4800df02a5",
+      "1125644b2efb5467",
+      "e6bc88152760e057",
+      "eadf8ea499a6951c"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
      "aspect": "grading",
      "positive": [
       "d0ea3a177ba3de16",
@@ -24956,32 +24982,6 @@
       "2b8d1890e9d97eb6",
       "c33fe35e2ac0e54d",
       "5e3de269f7667fa8"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
-     "aspect": "teaching",
-     "positive": [
-      "3aa9be849fdfa0a8",
-      "60d8e93f67c48c34",
-      "f6ea548273c6c78e"
-     ],
-     "negative": [
-      "66d361af447f7b7a",
-      "5da72042446e3ba9",
-      "59313a5dfd5490b7",
-      "b8b351538ac7e3bc",
-      "82ebad1322462c83",
-      "4bcf86c59c17e112",
-      "4a9fa59036094596",
-      "6d2f8f61ff27de94",
-      "0a135ab595ba2af2",
-      "24ee88303d31ca5c",
-      "a296763882a3c9e1",
-      "62536d4800df02a5",
-      "1125644b2efb5467",
-      "e6bc88152760e057",
-      "eadf8ea499a6951c"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     }
@@ -26892,17 +26892,6 @@
    ],
    "conflicts": [
     {
-     "aspect": "availability",
-     "positive": [
-      "949d13b7e5c3c60b",
-      "ffaef8662e2b661e"
-     ],
-     "negative": [
-      "3b546a4c5fd1d84a"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
      "aspect": "behavior",
      "positive": [
       "4f2d39aab5005483"
@@ -26919,6 +26908,17 @@
       "eb68bf9993b08dcc",
       "575100c1dc9dea73",
       "1408213114d40f30"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
+     "aspect": "availability",
+     "positive": [
+      "949d13b7e5c3c60b",
+      "ffaef8662e2b661e"
+     ],
+     "negative": [
+      "3b546a4c5fd1d84a"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     }
@@ -29066,18 +29066,6 @@
    ],
    "conflicts": [
     {
-     "aspect": "grading",
-     "positive": [
-      "f0469be251ac9d04",
-      "6d023665d1d7e7f4",
-      "287cfaeb73d7b4f0"
-     ],
-     "negative": [
-      "8b32756fb755ba1b"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    },
-    {
      "aspect": "teaching",
      "positive": [
       "02ee83aff070d030",
@@ -29088,6 +29076,18 @@
       "8228cd59184c130f",
       "749db65a87e02a5c",
       "7f03e9ec9f5f144b"
+     ],
+     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
+    },
+    {
+     "aspect": "grading",
+     "positive": [
+      "f0469be251ac9d04",
+      "6d023665d1d7e7f4",
+      "287cfaeb73d7b4f0"
+     ],
+     "negative": [
+      "8b32756fb755ba1b"
      ],
      "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
     }
@@ -31620,6 +31620,124 @@
       "thread_id": 83237
      },
      "context_used": true
+    }
+   ],
+   "conflicting": [],
+   "outdated": [],
+   "unverified": [],
+   "conflicts": []
+  },
+  "آذر ابوالقاسمی": {
+   "verified": [
+    {
+     "claim_id": "bed24669b831dbac",
+     "professor": "آذر ابوالقاسمی",
+     "course": "اصول مدیریت",
+     "aspect": "grading",
+     "claim": "دست باز و با ارفاق نمره می‌دهد",
+     "polarity": "positive",
+     "evidence": "form",
+     "confidence": 0.95,
+     "status": "verified",
+     "terms": [
+      "1403"
+     ],
+     "source": {
+      "export": "professors.txt",
+      "message_id": null,
+      "date": "1403-07",
+      "reply_to": null,
+      "thread_id": null
+     },
+     "context_used": false
+    },
+    {
+     "claim_id": "1a8da85608f75ba8",
+     "professor": "آذر ابوالقاسمی",
+     "course": "اصول مدیریت",
+     "aspect": "behavior",
+     "claim": "در کل استاد خوبی است، اخلاق خوبی دارد و احترام دانشجو را نگه می‌دارد",
+     "polarity": "positive",
+     "evidence": "form",
+     "confidence": 0.95,
+     "status": "verified",
+     "terms": [
+      "1403"
+     ],
+     "source": {
+      "export": "professors.txt",
+      "message_id": null,
+      "date": "1403-07",
+      "reply_to": null,
+      "thread_id": null
+     },
+     "context_used": false
+    },
+    {
+     "claim_id": "a7fb1094345043ee",
+     "professor": "آذر ابوالقاسمی",
+     "course": "اصول مدیریت",
+     "aspect": "attendance",
+     "claim": "حضور و غیاب برایش مهم است و تأثیر مستقیم دارد",
+     "polarity": "neutral",
+     "evidence": "form",
+     "confidence": 0.9,
+     "status": "verified",
+     "terms": [
+      "1403"
+     ],
+     "source": {
+      "export": "professors.txt",
+      "message_id": null,
+      "date": "1403-07",
+      "reply_to": null,
+      "thread_id": null
+     },
+     "context_used": false
+    },
+    {
+     "claim_id": "9d8b60ee98c01ef4",
+     "professor": "آذر ابوالقاسمی",
+     "course": "اصول مدیریت",
+     "aspect": "resources",
+     "claim": "منابع معرفی‌شده برای امتحان کاملاً کافی است",
+     "polarity": "positive",
+     "evidence": "form",
+     "confidence": 0.9,
+     "status": "verified",
+     "terms": [
+      "1403"
+     ],
+     "source": {
+      "export": "professors.txt",
+      "message_id": null,
+      "date": "1403-07",
+      "reply_to": null,
+      "thread_id": null
+     },
+     "context_used": false
+    },
+    {
+     "claim_id": "7d0ca026e588f101",
+     "professor": "آذر ابوالقاسمی",
+     "course": "اصول مدیریت",
+     "aspect": "grading",
+     "claim": "اگر سر کلاس فعال باشی (ارائه یا یادداشت‌برداری)، نمره بهتری می‌دهد",
+     "polarity": "positive",
+     "evidence": "form",
+     "confidence": 0.9,
+     "status": "verified",
+     "terms": [
+      "1403"
+     ],
+     "source": {
+      "export": "professors.txt",
+      "message_id": null,
+      "date": "1403-07",
+      "reply_to": null,
+      "thread_id": null
+     },
+     "context_used": false
     }
    ],
    "conflicting": [],

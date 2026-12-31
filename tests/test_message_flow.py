@@ -90,6 +90,7 @@ def test_analysis_falls_back_to_local_model(monkeypatch) -> None:
     monkeypatch.setattr(bot, "AI_ANALYSIS", True)
     monkeypatch.setattr(bot.api_llm, "enabled", lambda: False)
     monkeypatch.setattr(bot.llm, "server_reachable", lambda **_kwargs: True)
+    monkeypatch.setattr(bot.llm, "model_is_available", lambda **_kwargs: True)
 
     assert bot.analysis_provider() == "local"
 
@@ -101,7 +102,7 @@ def test_analysis_can_be_disabled_for_debugging(monkeypatch) -> None:
     assert bot.analysis_provider() is None
 
 
-def test_data_answer_is_sent_when_no_model_is_available(monkeypatch) -> None:
+def test_quick_answer_is_not_sent_when_no_model_is_available(monkeypatch) -> None:
     monkeypatch.setattr(bot, "analysis_provider", lambda: None)
     monkeypatch.setattr(bot.fallback, "answer", lambda _store, _q: "🎯 پاسخ داده")
 
@@ -113,22 +114,23 @@ def test_data_answer_is_sent_when_no_model_is_available(monkeypatch) -> None:
 
     asyncio.run(bot._handle_message_inner(SimpleNamespace(message=message), _context()))
 
-    assert message.sent[-1] == "🎯 پاسخ داده"
+    assert message.sent[-1] == bot.MODEL_UNAVAILABLE_MESSAGE
+    assert "🎯 پاسخ داده" not in message.sent[-1]
 
 
-def test_unknown_question_shows_greeting_when_model_gives_nothing(monkeypatch) -> None:
+def test_unknown_question_shows_warning_when_model_gives_nothing(monkeypatch) -> None:
     monkeypatch.setattr(bot, "analysis_provider", lambda: "api")
     monkeypatch.setattr(bot.fallback, "answer", lambda _store, _q: None)
 
     async def fake_run_deep(*_args, **_kwargs):
-        return "⚠️ تحلیل با مدل ممکن نشد (timeout)."
+        return "⚠️ تحلیل با مدل ممکن نشد."
 
     monkeypatch.setattr(bot, "run_deep", fake_run_deep)
     message = _Message("سیب زمینی چند؟")
 
     asyncio.run(bot._handle_message_inner(SimpleNamespace(message=message), _context()))
 
-    assert message.sent[-1].startswith("سلام")
+    assert message.sent[-1].startswith("⚠️")
 
 
 def test_professor_question_reacts_to_the_message(monkeypatch) -> None:

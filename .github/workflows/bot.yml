@@ -5,8 +5,10 @@ name: Run Bale Bot 24/7
 
 on:
   # cron فقط safety net است؛ زنجیره‌ی اصلی «Queue next bot run» در انتهای job است.
-  # push عمداً حذف شد تا هر کامیت نمونه‌ی در حال اجرا را قطع نکند؛
-  # CHECK_UPDATES=1 کافی است تا اجرای بعدی کد تازه را بگیرد.
+  # push اجرای تازه با کد جدید را در صف می‌گذارد؛ چون cancel-in-progress خاموش
+  # است، نمونه‌ی در حال اجرا قطع نمی‌شود.
+  push:
+    branches: [main]
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
@@ -25,8 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
-      # مدل کوچک 2B با دانش تقطیرشده (distilled_professors.json) پاسخ می‌دهد
-      MODEL_NAME: gemma3:2b
+      # مدل محلی با دانش تقطیرشده (distilled_professors.json) پاسخ می‌دهد
+      MODEL_NAME: gemma3:4b
       # تحلیل خودکار با مدل: اگر کلید ابری باشد از API، وگرنه از Ollama محلی.
       API_KEY: ${{ secrets.DAHL_API_KEY }}
       API_BASE_URL: https://inference.dahl.global/v1
@@ -72,7 +74,7 @@ jobs:
         continue-on-error: true
         with:
           path: ~/.ollama/models
-          key: ollama-gemma3-2b-${{ runner.os }}-v1
+          key: ollama-gemma3-4b-${{ runner.os }}-v1
 
       - name: Run offline tests (non-blocking)
         id: tests
@@ -120,13 +122,12 @@ jobs:
             gh issue close "$num"
           fi
 
-      - name: Ensure local AI model is available (optional)
-        continue-on-error: true
-        timeout-minutes: 8
+      - name: Ensure local AI model is available
+        timeout-minutes: 20
         env:
-          MODEL_NAME: gemma3:2b
-          MIN_MEMORY_GIB: "3"
-          MIN_DISK_GIB: "3"
+          MODEL_NAME: gemma3:4b
+          MIN_MEMORY_GIB: "4"
+          MIN_DISK_GIB: "5"
         run: bash scripts/ensure_ollama_model.sh
 
       - name: Check Bale token secret
@@ -140,6 +141,8 @@ jobs:
 
       - name: Health check and heartbeat
         continue-on-error: true
+        env:
+          BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
         run: python scripts/health_probe.py --soft
 
       - name: Run Bale Bot

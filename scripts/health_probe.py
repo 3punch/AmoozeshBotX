@@ -27,7 +27,10 @@ def main() -> int:
     args = parser.parse_args()
 
     logger = resilience.StructuredLogger()
-    if args.check_stale > 0 and not resilience.is_heartbeat_stale(max_age_seconds=args.check_stale):
+    if args.check_stale > 0:
+        if resilience.is_heartbeat_stale(max_age_seconds=args.check_stale):
+            logger.log("heartbeat_stale", "ERROR", max_age_seconds=args.check_stale)
+            return 1
         logger.log("heartbeat_fresh", "INFO", max_age_seconds=args.check_stale)
 
     status = resilience.health_check(
