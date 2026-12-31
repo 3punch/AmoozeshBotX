@@ -867,7 +867,12 @@ def test_workflows():
         "ذخیره‌سازی state و مجوز نوشتن از workflow حذف شده است",
         "bot-state" not in yml and "contents: write" not in yml,
     )
-    check("هیچ کلید API ابری به ربات داده نمی‌شود", "OPENROUTER_API_KEY" not in yml)
+    check(
+        "هیچ کلید API ابری به ربات داده نمی‌شود",
+        "OPENROUTER_API_KEY" not in yml
+        and "DAHL_API_KEY" not in yml
+        and "ENABLE_CLOUD_API" not in yml,
+    )
     check("مدل محلی برای اجراهای بعدی cache می‌شود", "actions/cache@v4" in yml)
     check("تست آفلاین مسیر را نمی‌بندد (ربات همیشه بالا می‌آید)", "continue-on-error: true" in yml)
     check(

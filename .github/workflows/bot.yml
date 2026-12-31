@@ -30,10 +30,6 @@ jobs:
       # مدل محلی با دانش تقطیرشده (distilled_professors.json) پاسخ می‌دهد
       MODEL_NAME: gemma3:4b
       # تحلیل خودکار با مدل: اگر کلید ابری باشد از API، وگرنه از Ollama محلی.
-      API_KEY: ${{ secrets.DAHL_API_KEY }}
-      API_BASE_URL: https://inference.dahl.global/v1
-      API_MODEL: deepseek-ai/DeepSeek-V4-Flash-0731
-      ENABLE_CLOUD_API: "1"
       AI_ANALYSIS: "1"
       THINK: "0"
       OLLAMA_HOST: http://127.0.0.1:11434
