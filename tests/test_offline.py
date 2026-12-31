@@ -854,7 +854,7 @@ def test_workflows():
     )
     check(
         "مدل محلی برای تحلیل تنظیم شده",
-        "MODEL_NAME: qwen3:8b" in yml,
+        "MODEL_NAME: gemma3:4b" in yml,
     )
     check(
         "تحلیل خودکار با مدل روشن است و هیچ حالت انتخابی نمانده",

@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      MODEL_NAME: qwen3:8b
+      MODEL_NAME: gemma3:4b
       OLLAMA_HOST: http://127.0.0.1:11434
       OLLAMA_KEEP_ALIVE: 6h
       OLLAMA_NUM_PARALLEL: "1"
@@ -49,11 +49,11 @@ jobs:
         continue-on-error: true
         with:
           path: ~/.ollama/models
-          key: ollama-qwen3-8b-${{ runner.os }}-v1
+          key: ollama-gemma3-4b-${{ runner.os }}-v1
 
       - name: Ensure local model is available
         env:
-          MIN_MEMORY_GIB: "8"
+          MIN_MEMORY_GIB: "6"
           MIN_DISK_GIB: "8"
         run: bash scripts/ensure_ollama_model.sh
 

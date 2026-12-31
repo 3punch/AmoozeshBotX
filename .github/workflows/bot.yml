@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 355
     env:
       # مدل محلی با دانش تقطیرشده (distilled_professors.json) پاسخ می‌دهد
-      MODEL_NAME: qwen3:8b
+      MODEL_NAME: gemma3:4b
       # تحلیل خودکار با مدل: اگر کلید ابری باشد از API، وگرنه از Ollama محلی.
       API_KEY: ${{ secrets.DAHL_API_KEY }}
       API_BASE_URL: https://inference.dahl.global/v1
@@ -74,7 +74,7 @@ jobs:
         continue-on-error: true
         with:
           path: ~/.ollama/models
-          key: ollama-qwen3-8b-${{ runner.os }}-v1
+          key: ollama-gemma3-4b-${{ runner.os }}-v1
 
       - name: Run offline tests (non-blocking)
         id: tests
@@ -125,8 +125,8 @@ jobs:
       - name: Ensure local AI model is available
         timeout-minutes: 20
         env:
-          MODEL_NAME: qwen3:8b
-          MIN_MEMORY_GIB: "8"
+          MODEL_NAME: gemma3:4b
+          MIN_MEMORY_GIB: "6"
           MIN_DISK_GIB: "8"
         run: bash scripts/ensure_ollama_model.sh
 
