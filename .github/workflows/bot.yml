@@ -5,8 +5,8 @@ name: Run Bale Bot 24/7
 
 on:
   # cron فقط safety net است؛ زنجیره‌ی اصلی «Queue next bot run» در انتهای job است.
-  # push اجرای تازه با کد جدید را در صف می‌گذارد؛ چون cancel-in-progress خاموش
-  # است، نمونه‌ی در حال اجرا قطع نمی‌شود.
+  # push کد تازه را فوراً جایگزین نمونه‌ی قدیمی می‌کند؛ cron و صف نمونه‌ی فعال را
+  # قطع نمی‌کنند.
   push:
     branches: [main]
   schedule:
@@ -15,7 +15,7 @@ on:
 
 concurrency:
   group: bale-bot-main
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: read

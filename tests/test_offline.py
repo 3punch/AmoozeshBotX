@@ -886,8 +886,9 @@ def test_workflows():
         and "timeout-minutes: 355" in yml,
     )
     check(
-        "push روی main اجرای تازه را در صف می‌گذارد و نمونه‌ی فعال را قطع نمی‌کند",
-        "branches: [main]" in yml and "cancel-in-progress: false" in yml,
+        "push روی main نمونه‌ی قدیمی را فوراً جایگزین می‌کند و cron آن را قطع نمی‌کند",
+        "branches: [main]" in yml
+        and "cancel-in-progress: ${{ github.event_name == 'push' }}" in yml,
     )
     check(
         "آماده‌سازی مدل از اسکریپت دائمی runner استفاده می‌کند",
