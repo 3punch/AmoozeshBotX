@@ -854,8 +854,8 @@ def test_workflows():
         "runs-on: [self-hosted, amoozesh-bot]" not in yml,
     )
     check(
-        "مدل محلی کوچک برای تحلیل تنظیم شده",
-        "MODEL_NAME: gemma3:2b" in yml,
+        "مدل محلی قوی Qwen3-8B برای تحلیل تنظیم شده",
+        "MODEL_NAME: hf.co/Qwen/Qwen3-8B-GGUF:Q4_K_M" in yml,
     )
     check(
         "تحلیل خودکار با مدل روشن است و هیچ حالت انتخابی نمانده",
