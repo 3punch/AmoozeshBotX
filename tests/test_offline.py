@@ -853,8 +853,11 @@ def test_workflows():
         "runs-on: [self-hosted, amoozesh-bot]" not in yml,
     )
     check(
-        "مدل محلی برای تحلیل تنظیم شده",
-        "MODEL_NAME: gemma3:4b" in yml,
+        "مدل محلی پیش‌فرض qwen3:4b و قابل انتخاب از اجرای دستی (fallback: gemma3:4b)",
+        "MODEL_NAME: ${{ inputs.model || 'qwen3:4b' }}" in yml
+        and "default: qwen3:4b" in yml
+        and "gemma3:4b" in yml
+        and "ollama-${{ inputs.model || 'qwen3:4b' }}" in yml,
     )
     check(
         "تحلیل خودکار با مدل روشن است و هیچ حالت انتخابی نمانده",
@@ -1211,7 +1214,8 @@ def test_always_reply_guards():
         bot.STORE = BrokenStore()
         msg = FakeMessage("استاد غلامیان کی هست؟")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg), ctx))
-        check("خطای context پاسخ جایگزین داد (سکوت نبود)", bool(msg.answers), str(msg.sent))
+        # پاسخ جایگزین در sent است (در مسیر factی placeholder نیامده که answers از آن جدا شود).
+        check("خطای context پاسخ جایگزین داد (سکوت نبود)", bool(msg.sent), str(msg.sent))
         bot.STORE = real_store
 
         asyncio.run(bot.on_error(types.SimpleNamespace(message=msg), ctx))  # نباید استثنا بدهد
