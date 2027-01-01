@@ -1,0 +1,107 @@
+name: Refresh Knowledge Base (Gemma 3 4B)
+
+# هر ۶ ساعت دانش‌نامه‌ی «انتخاب واحد علوم کامپیوتر» را از گوگل درایو دانلود می‌کند،
+# با مدل محلی Gemma 3:4b (روی Ollama) پردازش می‌کند و خروجی را در ریپو کامیت می‌کند
+# تا ربات بله همیشه از تازه‌ترین دانش استفاده کند.
+#
+# Actions → Refresh Knowledge Base (Gemma 3 4B) → Run workflow
+# برای اجرای دستی هم در دسترس است.
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'   # هر ۶ ساعت (۰۰، ۰۶، ۱۲، ۱۸ UTC)
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 'نام مدل در Ollama'
+        required: false
+        default: 'gemma3:4b'
+      fresh:
+        description: 'پردازش دوباره‌ی همه‌ی بخش‌ها (نادیده گرفتن checkpoint)'
+        type: boolean
+        required: false
+        default: false
+
+# فقط یک اجرای هم‌زمان؛ اجرای بعدی تا تمام شدن قبلی صبر می‌کند.
+concurrency:
+  group: knowledge-refresh
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # کامیت خروجی پردازش در ریپو
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355   # سقف جاب ریپوی پابلیک (۶ ساعت) با حاشیه
+    env:
+      MODEL_NAME: ${{ inputs.model || 'gemma3:4b' }}
+      OLLAMA_HOST: http://127.0.0.1:11434
+      OLLAMA_KEEP_ALIVE: 6h
+      OLLAMA_NUM_PARALLEL: "1"
+      NUM_CTX: "8192"
+      MAX_TOKENS: "1500"
+      LLM_TIMEOUT: "600"
+      MIN_MEMORY_GIB: "6"
+      MIN_DISK_GIB: "8"
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Cache local AI model
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: ~/.ollama/models
+          key: ollama-${{ inputs.model || 'gemma3:4b' }}-${{ runner.os }}-v1
+
+      - name: Ensure local model is available
+        timeout-minutes: 20
+        run: bash scripts/ensure_ollama_model.sh
+
+      - name: Download and process knowledge base
+        env:
+          FRESH: ${{ inputs.fresh == true && '1' || '0' }}
+        run: |
+          set -u
+          args=()
+          if [ "$FRESH" = "1" ]; then args+=(--fresh); fi
+          python scripts/refresh_knowledge.py "${args[@]}"
+
+      - name: Commit refreshed knowledge
+        run: |
+          git config user.name "amoozesh-bot"
+          git config user.email "amoozesh-bot@users.noreply.github.com"
+          git add knowledge/daneshnameh.txt knowledge/daneshnameh_index.json knowledge/daneshnameh_report.md
+          if git diff --cached --quiet; then
+            echo "تغییری در دانش‌نامه نیست؛ کامیت نمی‌شود."
+          else
+            git commit -m "🔄 به‌روزرسانی دانش‌نامه از گوگل درایو ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+            git push
+            echo "✅ خروجی در ریپو کامیت شد."
+          fi
+
+      - name: Upload report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: knowledge-report
+          path: knowledge/daneshnameh_report.md
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Show Ollama log
+        if: always()
+        run: tail -30 /tmp/amoozesh-ollama.log 2>/dev/null || true
