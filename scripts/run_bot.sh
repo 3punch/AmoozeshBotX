@@ -8,19 +8,21 @@
 #    با کد تازه فوراً فعال شود.
 #
 # متغیرها:
-#   BOT_RUN_MINUTES   چند دقیقه ربات polling کند (پیش‌فرض 325)
-#   BOT_JOB_MINUTES   کل عمر این job (پیش‌فرض 340؛ سقف Actions = 360)
+#   BOT_RUN_MINUTES   چند دقیقه ربات polling کند (پیش‌فرض 300)
+#   BOT_JOB_MINUTES   کل عمر این job (پیش‌فرض 315؛ سقف Actions = 360)
 #   CHECK_UPDATES     "1" = خروج در صورت وجود کامیت جدید روی شاخه‌ی فعال
 #   BOT_BRANCH        شاخه برای بررسی کامیت جدید (پیش‌فرض: GITHUB_REF_NAME یا main)
 
 set -u
 
-BOT_RUN_MINUTES="${BOT_RUN_MINUTES:-325}"
-BOT_JOB_MINUTES="${BOT_JOB_MINUTES:-340}"
+BOT_RUN_MINUTES="${BOT_RUN_MINUTES:-300}"
+BOT_JOB_MINUTES="${BOT_JOB_MINUTES:-315}"
 CHECK_UPDATES="${CHECK_UPDATES:-1}"
 BOT_BRANCH="${BOT_BRANCH:-${GITHUB_REF_NAME:-main}}"
 
-job_deadline=$(( $(date +%s) + BOT_JOB_MINUTES * 60 ))
+# مهلت از شروع خود job حساب می‌شود تا setup/دانلود مدل هم از آن کسر شود
+job_start="${JOB_STARTED_AT:-$(date +%s)}"
+job_deadline=$(( job_start + BOT_JOB_MINUTES * 60 ))
 attempt=0
 backoff=5
 
@@ -52,6 +54,9 @@ while :; do
 
   attempt=$(( attempt + 1 ))
   log "شروع تلاش #$attempt — ربات $run_minutes دقیقه اجرا می‌شود."
+
+  # ثبت Heartbeat و لاگ ساختاریافته پیش از هر تلاش (غیربحرانی)
+  python scripts/health_probe.py --soft >/dev/null 2>&1 || true
 
   RUN_DURATION_MINUTES="$run_minutes" python EntekhabVahedBot.py
   code=$?

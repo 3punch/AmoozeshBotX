@@ -128,6 +128,43 @@ def test_polling_continues_until_explicit_stop(monkeypatch) -> None:
     assert app.stop_requested is True
 
 
+def test_polling_survives_api_and_unexpected_errors(monkeypatch) -> None:
+    from baleRobot.errors import APIError
+
+    class FlakyClient(FakeClient):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls = 0
+
+        async def get_updates(self, **kwargs: Any) -> list[Update]:
+            self.calls += 1
+            if self.calls == 1:
+                raise APIError("another instance is polling", error_code=409)
+            if self.calls == 2:
+                raise RuntimeError("unexpected")
+            return [raw_update("سلام")]
+
+    client = FlakyClient()
+    seen: list[str] = []
+    monkeypatch.setattr("amoozesh_bot.bale.AsyncBaleClient", lambda token: client)
+
+    async def no_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr("amoozesh_bot.bale.asyncio.sleep", no_sleep)
+
+    async def handler(update: UpdateWrapper, context: BaleContext) -> None:
+        seen.append(update.message.text if update.message else "")
+        app.stop_running()
+
+    app = BaleApplication("token", handler=handler)
+    app.run_polling()
+
+    assert client.calls == 3
+    assert seen == ["سلام"]
+    assert client.closed is True
+
+
 def test_callback_wrapper_answers_and_edits(monkeypatch) -> None:
     client = FakeClient()
     bot = BaleBot(client)  # type: ignore[arg-type]

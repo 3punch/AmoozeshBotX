@@ -78,3 +78,19 @@ Desktop.ini
 *.obj
 bin/
 obj/
+
+# Intermediate distillation candidates (regenerate with update_data.py)
+professors_candidates.json
+
+# Optional LoRA adapters
+lora_adapter/
+
+# Extraction progress checkpoint (resumable, machine-local)
+claims_checkpoint.jsonl
+knowledge/.daneshnameh_checkpoint.json
+
+# Raw chat exports staged from Google Drive (contain student PII — never commit;
+# regenerate derived data with scripts/profile_chat_export.py / extract_chat_evidence.py)
+google_drive/
+result.json
+result1.json

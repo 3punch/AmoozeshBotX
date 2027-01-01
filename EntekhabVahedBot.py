@@ -1,12 +1,12 @@
 """
-ربات دستیار انتخاب واحد — تحلیل خودکار همه‌ی پرسش‌ها با مدل هوش مصنوعی.
+ربات دستیار انتخاب واحد — همه‌ی پرسش‌ها فقط با مدل هوش مصنوعی پاسخ داده می‌شوند.
 
-هر پیامی که برسد، خودکار با مدل هوش مصنوعی تحلیل می‌شود و پاسخ نهایی از تحلیل
-مدل + دادهٔ قطعی ارزیابی‌ها ساخته می‌شود؛ کاربر هیچ گزینه یا دکمه‌ای برای انتخاب
-«تحلیل» نمی‌بیند (نه «تحلیل دقیق تر»، نه «تحلیل با API»، نه /api، نه لغو).
-اگر کلید API ابری تنظیم شده باشد از همان سرویس استفاده می‌شود، وگرنه مدل محلی
-Ollama روی همین ماشین. اگر هیچ مدلی در دسترس نباشد، پاسخ از داده می‌آید تا
-کاربر هرگز بی‌پاسخ نماند.
+هر پیامی که برسد، خودکار با مدل هوش مصنوعی تحلیل می‌شود و فقط متن تحلیل مدل
+به کاربر می‌رسد؛ quick answer یا پاسخ داده‌محور فرستاده نمی‌شود و کاربر هیچ
+گزینه یا دکمه‌ای برای انتخاب «تحلیل» نمی‌بیند (نه «تحلیل دقیق تر»، نه «تحلیل با
+API»، نه /api، نه لغو). اگر کلید API ابری تنظیم شده باشد از همان سرویس استفاده
+می‌شود، وگرنه مدل محلی Ollama روی همین ماشین. اگر هیچ مدلی در دسترس نباشد،
+پیام صریح «مدل در دسترس نیست» می‌رسد.
 
 امکانات جانبی:
     • واکنش ایموجی بله روی پرسش استادها، هم‌راستا با نظرهای آرشیو (reactions.py).
@@ -39,7 +39,7 @@ import fallback
 import llm
 import reactions
 import voice
-from prompts import FALLBACK_MESSAGE, GREETING
+from prompts import FALLBACK_MESSAGE, GREETING, MODEL_UNAVAILABLE_MESSAGE
 from retrieval import DataStore
 
 # برای اجرای مستقیم اسکریپت بدون نصب package، src هم در path قرار می‌گیرد.
@@ -310,14 +310,14 @@ def analysis_provider() -> str | None:
 
     تحلیل روی همه‌ی پیام‌ها انجام می‌شود و کاربر حق انتخابی ندارد؛ پس ترتیب
     اولویت فقط بر اساس آمادگی زیرساخت تعیین می‌شود. ``None`` یعنی هیچ مدلی
-    در دسترس نیست و پاسخ باید از داده ساخته شود.
+    در دسترس نیست و پیام «مدل در دسترس نیست» فرستاده می‌شود.
     """
     if not AI_ANALYSIS:
         return None
     if api_llm.enabled():
         return "api"
     try:
-        if llm.server_reachable(timeout=2):
+        if llm.server_reachable(timeout=2) and llm.model_is_available(timeout=2):
             return "local"
     except Exception:  # pragma: no cover - بررسی آمادگی هرگز نباید پیام را بشکند
         log.exception("بررسی آمادگی مدل محلی ناموفق بود.")
@@ -382,64 +382,17 @@ async def _maybe_send_voice(message, context, text: str) -> None:
             log.warning("ارسال فایل صوتی جایگزین هم ناموفق بود: %s", second)
 
 
-def base_summary(store, query: str) -> str:
-    """یک خط داده‌ی پایه که تحلیل مدل روی آن سوار است (برای شفافیت)."""
-    parts: list[str] = []
-    for name in deep._names_in_query(store, query):
-        profile = fallback.professor_profile(store, name) or {}
-        parts.append(
-            f"{name}: {fallback._fa(profile.get('positive', 0))} مثبت / "
-            f"{fallback._fa(profile.get('negative', 0))} منفی از "
-            f"{fallback._fa(profile.get('comments', 0))} پیام"
-        )
-    if not parts:
-        facts = fallback.answer(store, query)
-        if facts:
-            first = facts.strip().splitlines()[0]
-            parts.append(first.lstrip("🎯 ").strip())
-    return " · ".join(parts)
-
-
-def data_verdict(facts: str) -> str:
-    """خط «🎯 نتیجه/حکم» پاسخ قطعی، برای نمایش کنار تحلیل مدل."""
-    for line in (facts or "").splitlines():
-        if line.startswith("🎯"):
-            return line.strip().lstrip("🎯").strip()
-    return ""
-
-
 ANALYSIS_HEADER = "🤖 تحلیل با مدل هوش مصنوعی"
 
 
-def compose_deep_text(store, query: str, result: dict, user_id=None) -> str:
-    """متن نهایی تحلیل خودکار مدل یا توضیح شکست، همراه داده‌ی قطعی."""
-    facts = fallback.answer(store, query) or ""
-    summary = base_summary(store, query)
-
+def compose_deep_text(result: dict) -> str:
+    """فقط متن تحلیل مدل؛ هیچ پاسخ داده‌محور یا quick answerی ارسال نمی‌شود."""
     if result.get("ok"):
-        # نام فنی مدل و منبعش نمایش داده نمی‌شود؛ کاربر همان یک تحلیل را می‌بیند.
-        lines = [ANALYSIS_HEADER, ""]
-        lines.append(result["text"].strip())
-        if summary:
-            lines.append("")
-            lines.append(f"📊 داده‌ی پایه: {summary}")
-        verdict = data_verdict(facts)
-        if verdict:
-            # مدل ممکن است اشتباه قضاوت کند؛ حکم محاسبه‌شده از داده همیشه دیده شود
-            lines.append(f"🎯 حکم داده (بدون مدل): {verdict}")
-        return "\n".join(lines)
+        return f"{ANALYSIS_HEADER}\n\n{result['text'].strip()}"
 
-    reason = (result.get("reason") or "دلیل نامشخص").strip().rstrip(".").strip()
     if result.get("model_failed"):
-        head = f"⚠️ تحلیل با مدل ممکن نشد ({reason})."
-    elif result.get("text"):
-        head = f"⚠️ تحلیل با داده هم‌خوان نبود و نمایش داده نشد ({reason})."
-    else:
-        head = f"⚠️ تحلیل قابل استنادی نداد ({reason})."
-
-    if facts:
-        return f"{head}\nهمان پاسخ داده معتبر است:\n\n{facts}"
-    return head
+        return MODEL_UNAVAILABLE_MESSAGE
+    return "⚠️ مدل هوش مصنوعی نتوانست تحلیل قابل‌استنادی بسازد. کمی بعد دوباره تلاش کن."
 
 
 # Ollama روی رانر فقط یک درخواست را هم‌زمان پردازش می‌کند؛ اگر دو نفر دکمه را
@@ -483,7 +436,7 @@ async def run_deep(store, query: str, provider: str = "local", user_id=None) -> 
         result.get("meta", {}).get("chars"),
         user_id,
     )
-    return compose_deep_text(store, query, result, user_id=user_id)
+    return compose_deep_text(result)
 
 
 async def _edit_or_split(query, text: str) -> None:
@@ -573,7 +526,26 @@ async def _handle_message_inner(update: Update, context: BaleContext) -> None:
         await _toggle_voice(message, context)
         return
 
-    # هر پرسش به‌طور خودکار با مدل تحلیل می‌شود؛ کاربر گزینه‌ای انتخاب نمی‌کند.
+    # پاسخ داده‌محور برای انتخاب واکنش محاسبه می‌شود؛ متن آن در مسیر مدل به
+    # کاربر فرستاده نمی‌شود.
+    reaction_facts = fallback.answer(STORE, user_text)
+
+    # مسیر سریعِ قطعی: سؤال‌های factی (مجاز بودن، زمان/امتحان/واحد درس،
+    # ارائه‌های این ترم، ابهام نام) و سؤال‌های نظریِ پاسخ‌پذیر از آرشیو
+    # (نظر تک‌استاد، جنبه‌ی نمره‌دهی/حضور/امتحان، مقایسه‌ی دو استاد) با قطعیت
+    # جواب می‌گیرند و مدل اصلاً صدا زده نمی‌شود — فوری و بدون ریسک عددسازی.
+    # مدل فقط برای سؤال‌های آزادِ باقی‌مانده صدا زده می‌شود.
+    fact_text = fallback.fact_answer(STORE, user_text) or fallback.opinion_answer(STORE, user_text)
+    if fact_text:
+        log.info("پاسخ قطعی داده‌ای بدون مدل: %s", user_text[:60])
+        if reaction_facts:
+            emoji = reactions.reaction_for_query(STORE, user_text, reaction_facts)
+            await _react_to_message(message, context.bot, emoji)
+        await _deliver(None, message, fact_text)
+        await _maybe_send_voice(message, context, fact_text)
+        return
+
+    # پرسش آزادِ باقی‌مانده با مدل تحلیل می‌شود؛ کاربر گزینه‌ای انتخاب نمی‌کند.
     try:
         placeholder = await message.reply_text("⏳ در حال تحلیل با مدل هوش مصنوعی…")
     except (BadRequest, BaleError) as exc:
@@ -597,29 +569,20 @@ async def _handle_message_inner(update: Update, context: BaleContext) -> None:
         stats["courses"],
     )
 
-    facts = fallback.answer(STORE, user_text)
-    if facts:
-        emoji = reactions.reaction_for_query(STORE, user_text, facts)
+    if reaction_facts:
+        emoji = reactions.reaction_for_query(STORE, user_text, reaction_facts)
         await _react_to_message(message, context.bot, emoji)
 
     user = getattr(message, "from_user", None)
     user_id = getattr(user, "id", None)
     provider = analysis_provider()
-    final = ""
     if provider:
         final = await run_deep(STORE, user_text, provider=provider, user_id=user_id)
-    elif facts:
-        log.info("هیچ مدلی در دسترس نیست ⇒ پاسخ فقط از داده ساخته شد.")
-
-    analysis_failed = not final or final.startswith("⚠️")
-    if analysis_failed:
-        if facts:
-            final = facts
-        elif provider:
-            # مدل پاسخی نداد و داده‌ای هم نبود؛ راهنمای شروع از سکوت بهتر است.
-            final = GREETING
-        else:
-            final = FALLBACK_MESSAGE
+    else:
+        log.warning("هیچ مدل هوش مصنوعی در دسترس نیست؛ پیام «مدل در دسترس نیست» فرستاده می‌شود.")
+        final = MODEL_UNAVAILABLE_MESSAGE
+    if not final:
+        final = MODEL_UNAVAILABLE_MESSAGE
 
     await _deliver(placeholder, message, final)
     await _maybe_send_voice(message, context, final)
@@ -672,7 +635,7 @@ async def on_startup(app) -> None:
         )
     global MODEL_READY
     if not AI_ANALYSIS:
-        log.info("AI_ANALYSIS خاموش است ⇒ پاسخ‌ها فقط از داده ساخته می‌شوند؛ نیازی به مدل نیست.")
+        log.info("AI_ANALYSIS خاموش است ⇒ پیام «مدل در دسترس نیست» فرستاده می‌شود.")
         return
     if api_llm.enabled():
         log.info(
@@ -680,18 +643,15 @@ async def on_startup(app) -> None:
         )
         return
 
-    if not llm.server_reachable():
-        log.info(
-            "سرویس Ollama روی %s بالا نیست؛ تحلیل مدل غیرفعال می‌ماند و پاسخ‌ها فقط از داده ساخته می‌شوند.",
+    if not llm.server_reachable() and not llm.wait_for_server(timeout=120):
+        log.error(
+            "سرویس Ollama در %s بالا نیامد؛ پیام «مدل در دسترس نیست» فرستاده می‌شود.",
             llm.OLLAMA_HOST,
         )
         return
-    if not llm.wait_for_server(timeout=120):
-        log.error("سرویس Ollama در %s بالا نیامد.", llm.OLLAMA_HOST)
-        return
     log.info("سرویس Ollama در دسترس است (%s).", llm.OLLAMA_HOST)
     if not llm.model_is_available():
-        log.error("مدل محلی هوش مصنوعی نصب نیست.")
+        log.error("مدل محلی هوش مصنوعی نصب نیست؛ پیام «مدل در دسترس نیست» فرستاده می‌شود.")
         return
     MODEL_READY = True
     log.info("تحلیل خودکار با مدل محلی فعال شد.")
@@ -761,21 +721,36 @@ def main() -> None:
         log.error("متغیر محیطی BALE_BOT_TOKEN تنظیم نشده است.")
         raise SystemExit(1)
 
-    app = BaleApplication(
-        BALE_BOT_TOKEN,
-        handler=dispatch_update,
-        error_handler=on_error,
-        on_startup=on_startup,
-    )
+    import resilience
 
-    # آمادگی سرویس صوتی و مدل تا اجرای on_startup معلوم نیست؛ همان‌جا هم لاگ می‌شود.
-    log.info(
-        "🚀 ربات فعال شد | تحلیل خودکار با مدل: %s | ویس: %s",
-        "فعال" if AI_ANALYSIS else "خاموش (AI_ANALYSIS=0)",
-        "فعال" if voice.available() else "غیرفعال (edge-tts نصب نیست)",
-    )
-    # راه‌اندازی اجباری با تلاش دوباره: خطای لحظه‌ای شبکه نباید ربات را برای ساعت‌ها بخوابد.
-    _run_polling_with_retries(app)
+    try:
+        with resilience.InstanceLock():
+            status = resilience.health_check(
+                Path(__file__).resolve().parent,
+                token_env="BALE_BOT_TOKEN",  # noqa: S106
+                ollama_host=llm.OLLAMA_HOST,
+                logger=resilience.StructuredLogger(),
+            )
+            if not status.ok:
+                log.warning("بررسی سلامت با هشدار مواجه شد: %s", status.checks)
+
+            app = BaleApplication(
+                BALE_BOT_TOKEN,
+                handler=dispatch_update,
+                error_handler=on_error,
+                on_startup=on_startup,
+            )
+
+            # آمادگی سرویس صوتی و مدل تا اجرای on_startup معلوم نیست؛ همان‌جا هم لاگ می‌شود.
+            log.info(
+                "🚀 ربات فعال شد | تحلیل خودکار با مدل: %s | ویس: %s",
+                "فعال" if AI_ANALYSIS else "خاموش (AI_ANALYSIS=0)",
+                "فعال" if voice.available() else "غیرفعال (edge-tts نصب نیست)",
+            )
+            # راه‌اندازی اجباری با تلاش دوباره: خطای لحظه‌ای شبکه نباید ربات را برای ساعت‌ها بخوابد.
+            _run_polling_with_retries(app)
+    except resilience.AlreadyRunning:
+        log.warning("نمونهٔ دیگری از ربات قفل تک‌نمونه‌ای را در اختیار دارد؛ خروج تمیز.")
 
 
 if __name__ == "__main__":

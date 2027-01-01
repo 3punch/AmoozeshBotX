@@ -4,34 +4,45 @@ name: Run Bale Bot 24/7
 # مدل محلی هوش مصنوعی تحلیل می‌شوند و polling با retry و restart خودکار ادامه دارد.
 
 on:
+  # cron فقط safety net است؛ زنجیره‌ی اصلی «Queue next bot run» در انتهای job است.
+  # push کد تازه را فوراً جایگزین نمونه‌ی قدیمی می‌کند؛ cron و صف نمونه‌ی فعال را
+  # قطع نمی‌کنند.
   push:
     branches: [main]
-    paths-ignore:
-      - 'README.md'
-      - 'docs/**'
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
+    inputs:
+      model:
+        description: "مدل محلی Ollama (پیش‌فرض qwen3:4b؛ برای بازگشت بدون تغییر کد gemma3:4b را انتخاب کن)"
+        type: choice
+        default: qwen3:4b
+        options:
+          - qwen3:4b
+          - gemma3:4b
+          - qwen2.5:3b-instruct
 
 concurrency:
   group: bale-bot-main
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: read
   issues: write        # گزارش شکست تست‌ها
+  actions: write       # روشن کردن اجرای بعدی ربات در صف
 
 jobs:
   run-bot:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
-      MODEL_NAME: gemma3:4b
+      # مدل محلی با دانش تقطیرشده (distilled_professors.json) پاسخ می‌دهد.
+      # پیش‌فرض اجرا (push/cron) مدل qwen3:4b است: فارسی و پیروی از قالب قوی‌تر از
+      # gemma3:4b در همان کلاس اندازه/سرعت؛ اجرای دستی از تب Actions می‌تواند
+      # gemma3:4b (پایدار/فعلی قبلی) یا qwen2.5:3b-instruct (سریع‌ترین) را انتخاب کند.
+      # THINK=0 پایین یعنی استدلال طولانی Qwen3 خاموش است و prompts هم /no_think می‌فرستد.
+      MODEL_NAME: ${{ inputs.model || 'qwen3:4b' }}
       # تحلیل خودکار با مدل: اگر کلید ابری باشد از API، وگرنه از Ollama محلی.
-      API_KEY: ${{ secrets.DAHL_API_KEY }}
-      API_BASE_URL: https://inference.dahl.global/v1
-      API_MODEL: deepseek-ai/DeepSeek-V4-Flash-0731
-      ENABLE_CLOUD_API: "1"
       AI_ANALYSIS: "1"
       THINK: "0"
       OLLAMA_HOST: http://127.0.0.1:11434
@@ -40,15 +51,19 @@ jobs:
       NUM_CTX: "8192"
       MAX_TOKENS: "512"
       MAX_CONTEXT_CHARS: "4000"
-      DEEP_CONTEXT_CHARS: "14000"
+      DEEP_CONTEXT_CHARS: "7000"  # خلاصه‌ی تقطیرشده جای متن خام بلند را می‌گیرد
       DEEP_MAX_TOKENS: "500"
       DEEP_NUM_CTX: "8192"
       DEEP_TIMEOUT: "900"
       BOT_RUN_MINUTES: "325"
-      BOT_JOB_MINUTES: "340"
+      BOT_JOB_MINUTES: "345"      # از ابتدای job؛ ۱۰ دقیقه حاشیه تا سقف ۳۵۵
+      SHUTDOWN_GRACE_SECONDS: "240"
       SKIP_HARDWARE_CHECK: "0"
 
     steps:
+      - name: Record job start time
+        run: echo "JOB_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout Repository
         uses: actions/checkout@v4
 
@@ -68,7 +83,7 @@ jobs:
         continue-on-error: true
         with:
           path: ~/.ollama/models
-          key: ollama-gemma3-4b-${{ runner.os }}-v1
+          key: ollama-${{ inputs.model || 'qwen3:4b' }}-${{ runner.os }}-v1
 
       - name: Run offline tests (non-blocking)
         id: tests
@@ -116,13 +131,12 @@ jobs:
             gh issue close "$num"
           fi
 
-      - name: Ensure local AI model is available (optional)
-        continue-on-error: true
-        timeout-minutes: 15
+      - name: Ensure local AI model is available
+        timeout-minutes: 20
         env:
-          MODEL_NAME: gemma3:4b
-          MIN_MEMORY_GIB: "4"
-          MIN_DISK_GIB: "5"
+          MODEL_NAME: ${{ env.MODEL_NAME }}
+          MIN_MEMORY_GIB: "6"
+          MIN_DISK_GIB: "8"
         run: bash scripts/ensure_ollama_model.sh
 
       - name: Check Bale token secret
@@ -134,6 +148,12 @@ jobs:
             exit 1
           fi
 
+      - name: Health check and heartbeat
+        continue-on-error: true
+        env:
+          BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
+        run: python scripts/health_probe.py --soft
+
       - name: Run Bale Bot
         env:
           BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
@@ -141,6 +161,14 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           CHECK_UPDATES: "1"
         run: bash scripts/run_bot.sh
+
+      - name: Queue next bot run
+        # زنجیره‌ی اجرا: قبل از پایان این job، اجرای بعدی در همان گروه concurrency
+        # صف می‌شود و بلافاصله بعد از تمام شدن این یکی شروع می‌شود؛ به cron وابسته نیست.
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run bot.yml --ref main
 
       - name: Show Ollama log
         if: always()
