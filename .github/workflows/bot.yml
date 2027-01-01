@@ -165,10 +165,21 @@ jobs:
       - name: Queue next bot run
         # زنجیره‌ی اجرا: قبل از پایان این job، اجرای بعدی در همان گروه concurrency
         # صف می‌شود و بلافاصله بعد از تمام شدن این یکی شروع می‌شود؛ به cron وابسته نیست.
+        # اگر درخواست GitHub API لحظه‌ای خطا داد، چند بار تکرار می‌شود تا زنجیره نشکند.
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run bot.yml --ref main
+        run: |
+          for attempt in 1 2 3; do
+            if gh workflow run bot.yml --ref main; then
+              echo "اجرای بعدی در صف قرار گرفت (تلاش $attempt)."
+              exit 0
+            fi
+            echo "صف‌کردن اجرای بعدی ناموفق بود (تلاش $attempt)؛ ۱۰ ثانیه صبر..."
+            sleep 10
+          done
+          echo "::error::صف‌کردن اجرای بعدی ناموفق ماند؛ cron حداکثر تا ۱۵ دقیقه دیگر ربات را دوباره بالا می‌آورد."
+          exit 1
 
       - name: Show Ollama log
         if: always()
