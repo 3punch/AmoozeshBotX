@@ -1302,6 +1302,80 @@ def answer(store, query: str, want_model: bool = True) -> str | None:
     return not_found_answer(store, query)
 
 
+def fact_answer(store, query: str) -> str | None:
+    """پاسخ قطعیِ بدون مدل برای سؤال‌های صرفاً factی؛ وگرنه None (← مدل).
+
+    این مسیر برای مدل‌های محلی ضعیف/کند است: هرچه را می‌شود از جدول و قوانین
+    با قطعیت گفت (مجاز بودن ورودی، زمان/امتحان/واحد درس، ارائه‌های این ترم یک
+    استاد، ابهام نام) همان‌جا و فوری جواب می‌گیرد و مدل اصلاً صدا زده نمی‌شود
+    — نه کند است، نه می‌تواند عدد بسازد. سؤال‌های نظری درباره‌ی استاد، مقایسه‌ی
+    دو استاد و گفت‌وگوهای عادی («سلام»، «راهنما») None می‌گیرند تا مسیر مدل
+    مثل قبل رویشان اجرا شود.
+    """
+    info = store.eligibility_info(query)
+    if info:
+        return eligibility_answer(store, info)
+
+    keywords = store.keywords(query)
+    if not keywords:
+        return None
+
+    matches = store.match_professors(keywords)
+    named = [professor.name for professor, is_named in matches if is_named]
+
+    # مقایسه‌ی دو استاد سؤال نظری است؛ مدل با خلاصه‌ی تقطیرشده قضاوتش می‌کند.
+    if len(named) >= 2:
+        return None
+
+    nquery = normalize(query)
+    if not named:
+        ambiguous, tokens = store.ambiguous_names(keywords)
+        if ambiguous:
+            return ambiguous_name_answer(ambiguous, tokens)
+    else:
+        # اگر نام درس هم در پرسش باشد، فقط ارائه‌های همان درس (عین answer).
+        course_norm = ""
+        query_tokens = set(normalize(query).split())
+        best_overlap = 0
+        for row in store.match_courses(keywords):
+            candidate = normalize(_cell(row.get("نام درس")))
+            tokens = set(candidate.split())
+            if not tokens:
+                continue
+            overlap = len(tokens & query_tokens)
+            need = min(len(tokens), max(1, len(tokens) - 1))
+            if overlap >= need and overlap > best_overlap:
+                course_norm, best_overlap = candidate, overlap
+        asks_classes = bool(
+            re.search(
+                r"(?:کلاس(?:ها|های)?|ارائه(?:ها|های)?) .*?(?:کدوما|کدام|چه درس|چیا|کی|ساعت|زمان|این ترم)",
+                nquery,
+            )
+        )
+        asks_schedule = bool(re.search(r"چه\s*زمانی|زمان|ساعت|کی\s*(?:ارائه|کلاس)", nquery))
+        if asks_classes or asks_schedule:
+            return professor_courses_answer(store, named[0], course=course_norm)
+        # «استاد X چطور است؟» سؤال نظری است؛ factی در کار نیست.
+        return None
+
+    rows = store.match_courses(keywords)
+    if rows:
+        # فقط وقتی سؤال واقعاً درباره‌ی ارائه‌ی درس است: نشانگر factی دارد
+        # (زمان/امتحان/واحد/ظرفیت/ارائه) یا کاربر فقط نام خود درس را نوشته.
+        # وگرنه جمله‌هایی مثل «تحلیل دقیق تر با مدل هوش مصنوعی» که اتفاقی
+        # واژه‌های نام درس «هوش مصنوعی» را دارند نباید پاسخ درس بگیرند.
+        top_name_tokens = set(normalize(_cell(rows[0].get("نام درس"))).split())
+        has_fact_marker = bool(
+            re.search(
+                r"زمان|ساعت|امتحان|آزمون|واحد|ارائه|کلاس|ظرفیت|کیه|کی\s*است|چه\s*روزی",
+                nquery,
+            )
+        )
+        if has_fact_marker or set(keywords) <= top_name_tokens:
+            return courses_answer(store, rows, query)
+    return None
+
+
 # ---------------------------------------------------------------- پاکسازی مدل
 
 BULLET_RE = re.compile(r"^[*\-•▪◦]\s+")

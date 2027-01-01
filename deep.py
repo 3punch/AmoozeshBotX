@@ -37,6 +37,16 @@ DEEP_CONTEXT_CHARS = int(os.getenv("DEEP_CONTEXT_CHARS", "14000"))
 DEEP_MAX_TOKENS = int(os.getenv("DEEP_MAX_TOKENS", "500"))
 DEEP_NUM_CTX = int(os.getenv("DEEP_NUM_CTX", "8192"))
 DEEP_TIMEOUT = int(os.getenv("DEEP_TIMEOUT", "900"))
+# حالت مدل محلی ضعیف/کند: زمینه‌ی باریک و ساخت‌یافته (خلاصه‌ی تقطیرشده و اعداد
+# اول، متن خام فقط چند شاهد کوتاه آخر). مدل کوچک با ۱۴۰۰۰ کاراکتر خام گم می‌شود
+# و prefill هم کند است؛ با ~۴۵۰۰ کاراکتر هم سریع‌تر است هم دقیق‌تر. مسیر ابری
+# از بودجه‌ی کامل DEEP_CONTEXT_CHARS استفاده می‌کند.
+LOCAL_CONTEXT_CHARS = int(os.getenv("LOCAL_CONTEXT_CHARS", "4500"))
+LOCAL_MAX_TOKENS = int(os.getenv("LOCAL_MAX_TOKENS", "320"))
+LOCAL_NUM_CTX = int(os.getenv("LOCAL_NUM_CTX", "4096"))
+SLIM_EVIDENCE_MAX = 3
+SLIM_COMMENT_MAX = 3
+SLIM_COMMENT_CHARS = 200
 # در حالت محلیِ صریح (UNCENSORED_LOCAL_ONLY=1)، درخواست عمیق فقط به مدل محلی می‌رود؛
 # اگر مدل حاضر نباشد، بی‌صدا به سرویس ابریِ دارای سیاست‌های متفاوت سوییچ نکن.
 UNCENSORED_LOCAL_ONLY = os.getenv("UNCENSORED_LOCAL_ONLY", "1") == "1"
@@ -137,7 +147,7 @@ def _names_in_query(store, query: str) -> list[str]:
     return [name for _, name in found][:MAX_PROFESSORS]
 
 
-def _professor_block(store, name: str) -> tuple[str, str]:
+def _professor_block(store, name: str, slim: bool = False) -> tuple[str, str]:
     """(خلاصه‌ی عددی، متن کامل نظرات) برای یک استاد."""
     professor = next((p for p in store.professors if p.name == name), None)
     if professor is None:
@@ -160,11 +170,17 @@ def _professor_block(store, name: str) -> tuple[str, str]:
         digest.append("  هشدارهای استخراج‌شده: " + "؛ ".join(profile["warnings"]))
 
     comments = prioritize_comments(professor.comments) or [professor.body]
+    if slim:
+        # مدل ضعیف: فقط چند نظر اولِ اولویت‌دار و کوتاه؛ متن کامل نظرها را
+        # خلاصه‌ی تقطیرشده و شواهد قبلاً فشرده کرده‌اند.
+        comments = [c[:SLIM_COMMENT_CHARS].rstrip() for c in comments[:SLIM_COMMENT_MAX]]
     body = "\n".join(f"- {c}" for c in comments if c.strip())
     return "\n".join(digest), body
 
 
-def _evidence(store, name: str) -> list[str]:
+def _evidence(
+    store, name: str, max_items: int = MAX_EVIDENCE, max_chars: int = EVIDENCE_CHARS
+) -> list[str]:
     """مهم‌ترین جمله‌های یک استاد، پیش از ریختن متن خام جلوی مدل.
 
     مدل‌های کوچک در متن بلند گم می‌شوند؛ اگر شواهد پررنگ را جدا و اول بدهیم،
@@ -182,7 +198,7 @@ def _evidence(store, name: str) -> list[str]:
         owned = fallback._attributed(comment, keys, name).get(name, 0)
         if not owned:
             continue
-        clean = " ".join(comment.split())[:EVIDENCE_CHARS].rstrip()
+        clean = " ".join(comment.split())[:max_chars].rstrip()
         if len(clean) < 12:
             continue
         scored.append((abs(owned), owned, clean))
@@ -197,43 +213,43 @@ def _evidence(store, name: str) -> list[str]:
         seen.add(key)
         sign = "مثبت" if score > 0 else "منفی"
         picked.append(f"- [{sign}] {text}")
-        if len(picked) >= MAX_EVIDENCE:
+        if len(picked) >= max_items:
             break
     return picked
 
 
-def build_deep_context(store, query: str) -> tuple[str, dict]:
-    """زمینه‌ی کامل برای حالت مدل: متن همه‌ی نظرها + خلاصه‌ی عددی + جدول دروس."""
+def build_deep_context(
+    store, query: str, slim: bool = False, max_chars: int | None = None
+) -> tuple[str, dict]:
+    """زمینه برای مدل: خلاصه‌ی عددی + شواهد + جدول دروس + (در حالت کامل) متن نظرها.
+
+    ``slim=True`` حالت مدل محلی ضعیف است: بودجه‌ی کوچک‌تر، شواهد و متن خامِ
+    آخر سرِ هر استاد فقط چند مورد کوتاه. ترتیب بخش‌ها ثابت می‌ماند (حقایق
+    ساخت‌یافته اول، خام آخر) تا بریدن بودجه و retry کوتاه دقیقاً همین‌ها را نگه دارد.
+    """
+    budget = (
+        max_chars
+        if max_chars is not None
+        else (LOCAL_CONTEXT_CHARS if slim else DEEP_CONTEXT_CHARS)
+    )
     named = _names_in_query(store, query)
     sections: list[tuple[str, str]] = []
-    meta = {"professors": [], "courses": 0, "chars": 0}
+    meta = {"professors": [], "courses": 0, "chars": 0, "slim": slim, "budget": budget}
 
     if named:
         digests, bodies = [], []
         for name in named:
-            digest, body = _professor_block(store, name)
+            digest, body = _professor_block(store, name, slim=slim)
             if digest:
                 digests.append(digest)
             if body:
                 bodies.append(f"### {name}\n{body}")
         sections.append(("خلاصه‌ی عددی (این اعداد قابل استناد هستند)", "\n".join(digests)))
 
-        evidence_lines: list[str] = []
-        for name in named:
-            items = _evidence(store, name)
-            if items:
-                evidence_lines.append(f"### {name}\n" + "\n".join(items))
-        if evidence_lines:
-            sections.append(
-                (
-                    "شواهد کلیدی (خلاصه‌ی ماشینی؛ برای قضاوت سریع از این شروع کن)",
-                    "\n\n".join(evidence_lines),
-                )
-            )
-
         meta["professors"] = named
 
-    # جدول دروس همین استادها (یا درس پرسیده‌شده)
+    # جدول دروس همین استادها (یا درس پرسیده‌شده) — پیش از شواهد می‌آید تا با
+    # بودجه‌ی کوچک (مدل ضعیف) هرگز زیر برشِ انتهایی حذف نشود: حقایق قطعی اول.
     lines: list[str] = []
     for name in named:
         lines.extend(fallback.courses_for_professor(store, name, limit=6))
@@ -254,11 +270,30 @@ def build_deep_context(store, query: str) -> tuple[str, dict]:
             )
         )
 
+    if named:
+        evidence_lines: list[str] = []
+        for name in named:
+            items = _evidence(
+                store,
+                name,
+                max_items=SLIM_EVIDENCE_MAX if slim else MAX_EVIDENCE,
+                max_chars=SLIM_COMMENT_CHARS if slim else EVIDENCE_CHARS,
+            )
+            if items:
+                evidence_lines.append(f"### {name}\n" + "\n".join(items))
+        if evidence_lines:
+            sections.append(
+                (
+                    "شواهد کلیدی (خلاصه‌ی ماشینی؛ برای قضاوت سریع از این شروع کن)",
+                    "\n\n".join(evidence_lines),
+                )
+            )
+
     if not sections:
         # پرسش عمومی: کلیدواژه‌ای نزدیک‌ترین‌ها را می‌آوریم تا مدل دست خالی نماند.
         kws = store.keywords(query)
         for professor, _ in store.match_professors(kws)[:MAX_PROFESSORS]:
-            digest, body = _professor_block(store, professor.name)
+            digest, body = _professor_block(store, professor.name, slim=slim)
             if digest:
                 sections.append(
                     (f"نزدیک‌ترین شناسنامه: {professor.name}", digest + "\n" + body[:1500])
@@ -277,7 +312,11 @@ def build_deep_context(store, query: str) -> tuple[str, dict]:
             from knowledge.rag import build_claim_context
 
             claim_context, claim_stats = build_claim_context(
-                query, named, max_chars=min(CLAIM_RAG_CHARS, max(600, DEEP_CONTEXT_CHARS // 4))
+                query,
+                named,
+                max_chars=min(
+                    CLAIM_RAG_CHARS, max(600, budget // 5 if slim else budget // 4)
+                ),
             )
             if claim_context:
                 sections.insert(
@@ -292,8 +331,8 @@ def build_deep_context(store, query: str) -> tuple[str, dict]:
         sections.append(("متن کامل نظرات دانشجویان (بدون ویرایش)", "\n\n".join(bodies)))
 
     context = "\n\n".join(f"## {title}\n{body}" for title, body in sections)
-    if len(context) > DEEP_CONTEXT_CHARS:
-        context = context[:DEEP_CONTEXT_CHARS].rstrip() + "\n… (ادامه‌ی متن بریده شد)"
+    if len(context) > budget:
+        context = context[:budget].rstrip() + "\n… (ادامه‌ی متن بریده شد)"
     meta["chars"] = len(context)
     return context, meta
 
@@ -361,6 +400,35 @@ def verify_analysis_text(text: str, context: str) -> tuple[bool, str]:
     return True, "ok"
 
 
+def _foreign_professor(store, text: str, context: str) -> str | None:
+    """استادی که مدل نام برده ولی اصلاً در زمینه‌ی داده‌شده نیست (توهم هویتی).
+
+    مدل‌های کوچک گاهی استادِ سؤال دیگری را وارد پاسخ می‌کنند؛ نام خانوادگی
+    باید در همان زمینه‌ای باشد که جلوی مدل گذاشته‌ایم، وگرنه پاسخ رد است.
+    """
+    ntext = normalize(text)
+    ncontext = normalize(context)
+    for professor in store.professors:
+        surname = normalize(professor.name).split()[-1:]  # آخرین توکن نام
+        if not surname:
+            continue
+        surname = surname[0]
+        if len(surname) >= 4 and surname in ntext and surname not in ncontext:
+            return professor.name
+    return None
+
+
+def _assess(text: str, context: str, store) -> tuple[bool, str]:
+    """اعتبارسنجی کامل: عددسازی/زبان (verify) + نام استاد بیگانه."""
+    ok, why = verify_analysis_text(text, context)
+    if not ok:
+        return ok, why
+    foreign = _foreign_professor(store, text, context)
+    if foreign:
+        return False, f"نام استاد خارج از داده: {foreign}"
+    return True, "ok"
+
+
 # ---------------------------------------------------------------- اجرا
 
 
@@ -396,12 +464,15 @@ def _generate(provider: str, messages: list[dict]) -> str:
             temperature=0.2,
             timeout=api_llm.API_TIMEOUT,
         )
+    # مدل محلی ضعیف: پاسخ کوتاه‌تر و دمای پایین‌تر = سریع‌تر و وفادارتر به داده.
+    # (این شاخه همان _generate قبلی است؛ امضا دست‌نخورده ماند تا صدا زننده‌ها
+    # و تست‌هایشان نشکنند.)
     return llm.generate(
         messages,
-        max_tokens=DEEP_MAX_TOKENS,
-        num_ctx=DEEP_NUM_CTX,
+        max_tokens=min(DEEP_MAX_TOKENS, LOCAL_MAX_TOKENS),
+        num_ctx=min(DEEP_NUM_CTX, LOCAL_NUM_CTX),
         timeout=DEEP_TIMEOUT,
-        temperature=0.3,
+        temperature=0.1,
     )
 
 
@@ -410,7 +481,9 @@ def analyze(store, query: str, provider: str = "local") -> dict:
 
     provider: "local" = Ollama روی همان ماشین، "api" = سرویس سازگار با OpenAI.
     """
-    context, meta = build_deep_context(store, query)
+    # مسیر ابری زمینه‌ی کامل می‌گیرد؛ مدل محلی (معمولاً ضعیف/کند) زمینه‌ی باریک.
+    slim = not _uses_cloud(provider)
+    context, meta = build_deep_context(store, query, slim=slim)
     meta["provider"] = provider
     started = time.time()
 
@@ -452,15 +525,18 @@ def analyze(store, query: str, provider: str = "local") -> dict:
         }
 
     text = fallback.sanitize_model_text(raw, allow_verdict=True, limit=2500)
-    ok, why = verify_analysis_text(text, context)
-    if not ok and len(context) > 3000:
+    ok, why = _assess(text, context, store)
+    # آستانه‌ی retry برای زمینه‌ی باریک پایین‌تر است: اول زمینه حقایق ساخت‌یافته
+    # (تقطیرشده/ادعا/عددی) است، پس بریدن سرِ زمینه دقیقاً آن‌ها را نگه می‌دارد.
+    retry_threshold = 1800 if slim else 3000
+    if not ok and len(context) > retry_threshold:
         # مدل کوچک گاهی در زمینهٔ بلند گم می‌شود؛ بدون تضعیف اعتبارسنجی،
         # یک بار با زمینهٔ کوتاه‌تر (حقایق ساختاریافته و ادعاهای مستند حفظ می‌شوند) تلاش می‌کنیم.
         try:
-            short = context[: len(context) // 2].rstrip()
+            short = context[:2000].rstrip() if slim else context[: len(context) // 2].rstrip()
             raw2 = _generate(provider, build_analysis_messages(query, short))
             text2 = fallback.sanitize_model_text(raw2, allow_verdict=True, limit=2500)
-            ok2, why2 = verify_analysis_text(text2, short)
+            ok2, why2 = _assess(text2, short, store)
             if ok2:
                 raw, text, ok, why, context = raw2, text2, ok2, why2, short
         except (llm.LLMError, api_llm.APIError):

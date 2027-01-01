@@ -12,6 +12,15 @@ on:
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
+    inputs:
+      model:
+        description: "مدل محلی Ollama (پیش‌فرض qwen3:4b؛ برای بازگشت بدون تغییر کد gemma3:4b را انتخاب کن)"
+        type: choice
+        default: qwen3:4b
+        options:
+          - qwen3:4b
+          - gemma3:4b
+          - qwen2.5:3b-instruct
 
 concurrency:
   group: bale-bot-main
@@ -27,8 +36,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
-      # مدل محلی با دانش تقطیرشده (distilled_professors.json) پاسخ می‌دهد
-      MODEL_NAME: gemma3:4b
+      # مدل محلی با دانش تقطیرشده (distilled_professors.json) پاسخ می‌دهد.
+      # پیش‌فرض اجرا (push/cron) مدل qwen3:4b است: فارسی و پیروی از قالب قوی‌تر از
+      # gemma3:4b در همان کلاس اندازه/سرعت؛ اجرای دستی از تب Actions می‌تواند
+      # gemma3:4b (پایدار/فعلی قبلی) یا qwen2.5:3b-instruct (سریع‌ترین) را انتخاب کند.
+      # THINK=0 پایین یعنی استدلال طولانی Qwen3 خاموش است و prompts هم /no_think می‌فرستد.
+      MODEL_NAME: ${{ inputs.model || 'qwen3:4b' }}
       # تحلیل خودکار با مدل: اگر کلید ابری باشد از API، وگرنه از Ollama محلی.
       AI_ANALYSIS: "1"
       THINK: "0"
@@ -70,7 +83,7 @@ jobs:
         continue-on-error: true
         with:
           path: ~/.ollama/models
-          key: ollama-gemma3-4b-${{ runner.os }}-v1
+          key: ollama-${{ inputs.model || 'qwen3:4b' }}-${{ runner.os }}-v1
 
       - name: Run offline tests (non-blocking)
         id: tests
@@ -121,7 +134,7 @@ jobs:
       - name: Ensure local AI model is available
         timeout-minutes: 20
         env:
-          MODEL_NAME: gemma3:4b
+          MODEL_NAME: ${{ env.MODEL_NAME }}
           MIN_MEMORY_GIB: "6"
           MIN_DISK_GIB: "8"
         run: bash scripts/ensure_ollama_model.sh
