@@ -59,6 +59,7 @@ MAX_CHUNK_CHARS = 6000
 
 # ---------------------------------------------------------------- دانلود
 
+
 def _download_once(url: str, dest: Path, timeout: int = 120) -> bytes:
     """یک تلاش دانلود؛ توکن تأیید ویروس‌اسکن گوگل را هم مدیریت می‌کند."""
     session = requests.Session()
@@ -72,8 +73,10 @@ def _download_once(url: str, dest: Path, timeout: int = 120) -> bytes:
         if not match:
             raise RuntimeError("پاسخ گوگل درایو HTML بود ولی توکن تأیید پیدا نشد.")
         resp = session.get(
-            url, params={"export": "download", "id": DRIVE_FILE_ID, "confirm": match.group(1)},
-            timeout=timeout, allow_redirects=True,
+            url,
+            params={"export": "download", "id": DRIVE_FILE_ID, "confirm": match.group(1)},
+            timeout=timeout,
+            allow_redirects=True,
         )
         resp.raise_for_status()
     return resp.content
@@ -90,7 +93,7 @@ def download_from_drive(dest: Path, retries: int = 3) -> bytes:
             tmp.write_bytes(data)
             tmp.replace(dest)
             return data
-        except (requests.RequestException, RuntimeError) as exc:
+        except (requests.RequestException, RuntimeError) as exc:  # noqa: PERF203
             last_error = exc
             print(f"    ⚠️ تلاش دانلود #{attempt} ناموفق بود: {exc}")
             if attempt < retries:
@@ -99,6 +102,7 @@ def download_from_drive(dest: Path, retries: int = 3) -> bytes:
 
 
 # ---------------------------------------------------------------- بخش‌بندی
+
 
 def split_sections(text: str) -> list[dict]:
     """متن را به بخش‌هایش تقسیم می‌کند.
@@ -181,10 +185,7 @@ def _extract_json(text: str) -> dict | None:
 def process_chunk(title: str, chunk: str, chunk_no: int, total: int) -> dict:
     """یک تکه از یک بخش را با مدل پردازش و JSON برمی‌گرداند."""
     user = (
-        f"بخش: {title}\n"
-        f"تکه‌ی {chunk_no} از {total}:\n"
-        f"---\n{chunk}\n---\n"
-        "JSON استخراج‌شده را برگردان."
+        f"بخش: {title}\nتکه‌ی {chunk_no} از {total}:\n---\n{chunk}\n---\nJSON استخراج‌شده را برگردان."
     )
     answer = generate(
         [
@@ -201,6 +202,15 @@ def process_chunk(title: str, chunk: str, chunk_no: int, total: int) -> dict:
         raise LLMError("خروجی مدل JSON معتبر نبود.")
     parsed.setdefault("title", title)
     return parsed
+
+
+def _process_chunk_logged(title: str, chunk: str, chunk_no: int, total: int) -> dict | None:
+    """process_chunk با ثبت خطای مدل؛ در خطا None برمی‌گرداند تا تکه رد شود."""
+    try:
+        return process_chunk(title, chunk, chunk_no, total)
+    except LLMError as exc:
+        print(f"    ⚠️ تکه‌ی {chunk_no} خطا داد ({exc})؛ رد می‌شود.")
+        return None
 
 
 def merge_results(results: list[dict]) -> dict:
@@ -235,6 +245,7 @@ def merge_results(results: list[dict]) -> dict:
 
 # ---------------------------------------------------------------- checkpoint
 
+
 def load_checkpoint() -> dict:
     if CHECKPOINT_PATH.exists():
         try:
@@ -251,6 +262,7 @@ def save_checkpoint(data: dict) -> None:
 
 
 # ---------------------------------------------------------------- گزارش
+
 
 def build_report(
     *,
@@ -269,7 +281,7 @@ def build_report(
     lines = [
         "# گزارش پردازش دانش‌نامه",
         "",
-        f"- منبع: گوگل درایو (فایل `دانش نامه انتخاب واحد علوم کامپیوتر.txt`)",
+        "- منبع: گوگل درایو (فایل `دانش نامه انتخاب واحد علوم کامپیوتر.txt`)",
         f"- هش نسخه‌ی پردازش‌شده: `{source_hash[:12]}`",
         f"- مدل: `{model}`",
         f"- زمان پردازش: {round(elapsed_s)} ثانیه",
@@ -294,43 +306,47 @@ def build_report(
         if data.get("summary"):
             lines.append(data["summary"])
             lines.append("")
-        for warning in data.get("warnings", []):
-            lines.append(f"- ⚠️ {warning}")
+        lines.extend(f"- ⚠️ {warning}" for warning in data.get("warnings", []))
         lines.append("")
-    lines.append(
-        "_این گزارش به‌صورت خودکار هر ۶ ساعت توسط GitHub Actions به‌روز می‌شود._"
-    )
+    lines.append("_این گزارش به‌صورت خودکار هر ۶ ساعت توسط GitHub Actions به‌روز می‌شود._")
     return "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------- اصلی
 
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="فقط دانلود و گزارش تفاوت")
     parser.add_argument("--no-model", action="store_true", help="فقط دانلود، بدون فراخوانی مدل")
-    parser.add_argument("--fresh", action="store_true", help="نادیده گرفتن checkpoint و پردازش دوباره")
+    parser.add_argument(
+        "--fresh", action="store_true", help="نادیده گرفتن checkpoint و پردازش دوباره"
+    )
     args = parser.parse_args()
 
     started = time.time()
     print("[۱] دانلود دانش‌نامه از گوگل درایو…")
+    # هش نسخه‌ی قبلی از فایل ذخیره‌شده در ریپو خوانده می‌شود؛ checkpoint در
+    # gitignore است و روی runner تازه وجود ندارد.
+    previous_hash = hashlib.sha256(RAW_PATH.read_bytes()).hexdigest() if RAW_PATH.exists() else None
     data = download_from_drive(RAW_PATH)
     source_hash = hashlib.sha256(data).hexdigest()
     print(f"    {len(data)} بایت دانلود شد (sha256: {source_hash[:12]}…)")
 
-    previous_hash = None
-    if RAW_PATH.exists() and INDEX_PATH.exists():
-        # هش نسخه‌ی قبلی از روی فایل ذخیره‌شده (قبل از بازنویسی خوانده شده بود)
-        pass  # هش قبلی در checkpoint نگه داشته می‌شود
-
     checkpoint = load_checkpoint()
-    previous_hash = checkpoint.get("source_hash")
-    if previous_hash == source_hash and INDEX_PATH.exists() and not args.fresh:
-        print("[۲] ✅ دانش‌نامه نسبت به نسخه‌ی قبلی تغییری نکرده؛ پردازش لازم نیست.")
-        return 0
-
     text = data.decode("utf-8", errors="replace")
     sections = split_sections(text)
+    previous_index: dict = {}
+    if INDEX_PATH.exists():
+        try:
+            loaded = json.loads(INDEX_PATH.read_text(encoding="utf-8"))
+            previous_index = loaded if isinstance(loaded, dict) else {}
+        except (ValueError, OSError):
+            previous_index = {}
+    index_complete = bool(sections) and all(s["title"] in previous_index for s in sections)
+    if not args.fresh and previous_hash == source_hash and index_complete:
+        print("[۲] ✅ دانش‌نامه نسبت به نسخه‌ی قبلی تغییری نکرده؛ پردازش لازم نیست.")
+        return 0
     print(f"[۲] متن به {len(sections)} بخش تقسیم شد.")
 
     if args.dry_run:
@@ -363,10 +379,9 @@ def main() -> int:
         print(f"    🔹 «{title}»: {len(chunks)} تکه")
         results: list[dict] = []
         for i, chunk in enumerate(chunks, 1):
-            try:
-                results.append(process_chunk(title, chunk, i, len(chunks)))
-            except LLMError as exc:
-                print(f"    ⚠️ تکه‌ی {i} خطا داد ({exc})؛ رد می‌شود.")
+            result = _process_chunk_logged(title, chunk, i, len(chunks))
+            if result is not None:
+                results.append(result)
         if results:
             index[title] = merge_results(results)
             done[title] = index[title]
@@ -389,9 +404,14 @@ def main() -> int:
     tmp.write_text(report, encoding="utf-8")
     tmp.replace(REPORT_PATH)
 
-    save_checkpoint({"source_hash": source_hash, "sections": done})
+    missing = [s["title"] for s in sections if s["title"] not in index]
+    if missing:
+        print(f"⚠️ {len(missing)} بخش پردازش نشد؛ اجرای بعدی دوباره تلاش می‌کند: {missing}")
+    # هش فقط وقتی ثبت می‌شود که همه‌ی بخش‌ها در ایندکس باشند؛ وگرنه اجرای بعدی
+    # (با وجود تغییرنکردن فایل) باز هم پردازش را ادامه می‌دهد.
+    save_checkpoint({"source_hash": "" if missing else source_hash, "sections": done})
     print(f"✅ تمام شد؛ کل زمان: {round(time.time() - started)} ثانیه")
-    return 0
+    return 1 if missing else 0
 
 
 if __name__ == "__main__":

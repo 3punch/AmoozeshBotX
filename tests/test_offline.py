@@ -694,7 +694,9 @@ def test_deep_mode():
     store = DataStore(".")
 
     # --- زمینه: متن کامل، نه زمینه‌ی بریده‌ی ۴۰۰۰ کاراکتری
-    ctx, meta = deep.build_deep_context(store, "غلامیان یا تهرانیان؟")
+    # این تست قرارداد «حالت کامل» را می‌سنجد؛ بودجه‌ی محیط اجرا (مثلاً
+    # DEEP_CONTEXT_CHARS=7000 در workflow ربات) نباید انتظارش را عوض کند.
+    ctx, meta = deep.build_deep_context(store, "غلامیان یا تهرانیان؟", max_chars=14000)
     check(
         "زمینه‌ی حالت مدل هر دو استاد را دارد",
         "محمد غلامیان" in ctx and "ابوالفضل تهرانیان" in ctx,

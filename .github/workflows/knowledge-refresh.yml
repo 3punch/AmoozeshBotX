@@ -89,6 +89,7 @@ jobs:
             echo "تغییری در دانش‌نامه نیست؛ کامیت نمی‌شود."
           else
             git commit -m "🔄 به‌روزرسانی دانش‌نامه از گوگل درایو ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+            git pull --rebase origin main
             git push
             echo "✅ خروجی در ریپو کامیت شد."
           fi
