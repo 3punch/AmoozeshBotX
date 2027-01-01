@@ -863,11 +863,11 @@ def test_workflows():
         "runs-on: [self-hosted, amoozesh-bot]" not in yml,
     )
     check(
-        "مدل محلی پیش‌فرض qwen3:4b و قابل انتخاب از اجرای دستی (fallback: gemma3:4b)",
-        "MODEL_NAME: ${{ inputs.model || 'qwen3:4b' }}" in yml
-        and "default: qwen3:4b" in yml
-        and "gemma3:4b" in yml
-        and "ollama-${{ inputs.model || 'qwen3:4b' }}" in yml,
+        "مدل محلی پیش‌فرض gemma3:4b و قابل انتخاب از اجرای دستی (qwen3:4b هم هست)",
+        "MODEL_NAME: ${{ inputs.model || 'gemma3:4b' }}" in yml
+        and "default: gemma3:4b" in yml
+        and "qwen3:4b" in yml
+        and "ollama-${{ inputs.model || 'gemma3:4b' }}" in yml,
     )
     check(
         "تحلیل خودکار با مدل روشن است و هیچ حالت انتخابی نمانده",

@@ -114,17 +114,21 @@ def _names_in_query(store, query: str) -> list[str]:
         surname = tokens[-1]
 
         position, width = -1, 0
-        # ۱) دقیق‌ترین: نام کامل، سپس بخش پایانی چندواژه‌ای.
+        # ۱) دقیق‌ترین: نام کامل، سپس بخش پایانی یا آغازی چندواژه‌ای. بخش آغازی
+        # برای نام‌های چنده‌کلمه‌ای لازم است: «کاملیا دهقانی» باید
+        # «کاملیا دهقانی کهنه شهری» را پیدا کند.
         for size in (min(4, len(tokens)), min(3, len(tokens)), 2):
             if size < 2:
                 continue
-            candidate = tokens[-size:]
-            # دنباله‌ای که فقط از اجزای عمومی ساخته شده نام‌شناس نیست.
-            if all(part in NAME_PARTICLES for part in candidate):
-                continue
-            position = _find_sequence(query_tokens, candidate, occupied)
+            for candidate in (tokens[-size:], tokens[:size]):
+                # دنباله‌ای که فقط از اجزای عمومی ساخته شده نام‌شناس نیست.
+                if all(part in NAME_PARTICLES for part in candidate):
+                    continue
+                position = _find_sequence(query_tokens, candidate, occupied)
+                if position >= 0:
+                    width = size
+                    break
             if position >= 0:
-                width = size
                 break
         # ۲) نام‌خانوادگی یکتا، تنها وقتی نام کامل پیدا نشد.
         if position < 0 and len(surname) >= 3 and surname not in NAME_PARTICLES:

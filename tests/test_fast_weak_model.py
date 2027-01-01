@@ -140,6 +140,41 @@ def test_opinion_answer_abstains_without_opinion_intent() -> None:
     assert fallback.opinion_answer(bot.STORE, "سلام") is None
 
 
+def test_partial_name_opinion_questions_are_answered_without_model() -> None:
+    # «کاملیا دهقانی» بخشی از نام «کاملیا دهقانی کهنه شهری» است و قبلاً به مدل می‌رفت.
+    for query in (
+        "کاملیا دهقانی چطوره",
+        "کاملیا دهقانی چه جوریه",
+        "کاملیا دهقانی چه استادیه",
+        "راجب کاملیا دهقانی بگو",
+    ):
+        text = fallback.opinion_answer(bot.STORE, query)
+        assert text and "کاملیا دهقانی کهنه شهری" in text
+        # نظرهای اشتباهی که «شهریه» را به فامیل «شهری» چسبانده بودند نباید بیایند.
+        assert "شهریه" not in text
+        assert "مهندسی شهرسازی" not in text
+
+
+def test_full_name_detection_accepts_partial_name() -> None:
+    assert deep._names_in_query(bot.STORE, "کاملیا دهقانی چطوره") == ["کاملیا دهقانی کهنه شهری"]
+
+
+def test_suffix_h_does_not_match_common_words() -> None:
+    # «شهریه» واژه‌ی «شهری» نیست؛ ولی «غلامیانه» همان «غلامیان» است.
+    assert fallback._mentions("شهریه ثابت", "شهری") == -1
+    assert fallback._mentions("غلامیانه خوبه", "غلامیان") >= 0
+
+
+def test_profile_ignores_other_professors_forms() -> None:
+    profile = fallback.professor_profile(bot.STORE, "کاملیا دهقانی کهنه شهری")
+    assert profile is not None
+    # فرم‌های استادشناسی استادهای دیگر (شهرسازی) نباید امتیاز او را بسازند.
+    assert "مهندسی شهرسازی" not in " ".join(
+        profile.get("warnings", []) + profile.get("strengths", [])
+    )
+    assert profile["scores"] == {}
+
+
 # ---------------------------------------------------------------- slim context
 
 

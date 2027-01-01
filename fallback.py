@@ -377,9 +377,30 @@ def _forms(comments: list[str]) -> list[str]:
     return [c for c in comments if "پیوستگی و یکپارچگی تدریس" in c]
 
 
-def _form(comments: list[str]) -> str | None:
+def _form_owner(form: str) -> str:
+    """نام استاد نوشته‌شده در سر فرم استادشناسی (نرمال‌شده)، یا رشته‌ی خالی."""
+    match = re.search(r"نام استاد\s*:\s*([^🏫📒●┘\n]+)", form)
+    return normalize(match.group(1)) if match else ""
+
+
+def _own_forms(comments: list[str], name: str) -> list[str]:
+    """فقط فرم‌های استادشناسیِ خود همین استاد.
+
+    پیام‌های آرشیو گاهی فرم استاد دیگری را هم در بلوک این استاد می‌آورند؛
+    میانگین‌گرفتن از آن‌ها امتیاز و ارزیابی را وارونه می‌کند.
+    """
+    owner = normalize(name)
+    kept: list[str] = []
+    for form in _forms(comments):
+        written = _form_owner(form)
+        if not written or written in owner or owner in written:
+            kept.append(form)
+    return kept
+
+
+def _form(comments: list[str], name: str = "") -> str | None:
     """کامل‌ترین فرم استادشناسی موجود در نظرات."""
-    forms = _forms(comments)
+    forms = _own_forms(comments, name) if name else _forms(comments)
     return max(forms, key=len) if forms else None
 
 
@@ -397,7 +418,7 @@ def _scores(form: str | None) -> dict[str, int]:
     return _scores_from_form(form) if form else {}
 
 
-def _average_scores(comments: list[str]) -> dict[str, float]:
+def _average_scores(comments: list[str], name: str = "") -> dict[str, float]:
     """میانگین امتیاز فرم‌ها روی همه‌ی تجربه‌ها، نه فقط بلندترین فرم.
 
     وقتی یک استاد از چند ترم فرم دارد، «بلندترین فرم» ممکن است بدترین یا
@@ -405,7 +426,7 @@ def _average_scores(comments: list[str]) -> dict[str, float]:
     با سه فرم ۱٫۸ در برابر میانگین واقعی ۴٫۳).
     """
     totals: dict[str, list[int]] = {}
-    for form in _forms(comments):
+    for form in _own_forms(comments, name) if name else _forms(comments):
         for label, value in _scores_from_form(form).items():
             totals.setdefault(label, []).append(value)
     return {label: sum(values) / len(values) for label, values in totals.items()}
@@ -454,7 +475,12 @@ def _name_keys(store) -> dict[str, str]:
 
 def _mentions(norm: str, key: str) -> int:
     """جای نام خانوادگی در متن (با پسوندهای چسبیده مثل «غلامیانه»)، یا -۱."""
-    match = re.search(rf"(?<!\w){re.escape(key)}(?:م|ت|ش|ها|های|ه|ی|و|رو|هم|ست)?(?!\w)", norm)
+    # پسوند «ه» روی نام مختوم به «ی» واژه‌ی بی‌ربط می‌سازد («شهری» ← «شهریه») و
+    # پیام‌های بی‌ربط را به استاد می‌چسباند؛ پس فقط برای نام‌های غیرمختوم به «ی» مجاز است.
+    suffix = "م|ت|ش|ها|های|ی|و|رو|هم|ست"
+    if not key.endswith("ی"):
+        suffix += "|ه"
+    match = re.search(rf"(?<!\w){re.escape(key)}(?:{suffix})?(?!\w)", norm)
     return match.start() if match else -1
 
 
@@ -596,9 +622,9 @@ def professor_profile(store, name: str) -> dict | None:
         mixed = _attributed(comment, keys, professor.name)
         entries.append((comment, mixed.get(professor.name, 0)))
 
-    form = _form(comments)
+    form = _form(comments, professor.name)
     # میانگین همه‌ی فرم‌ها، نه فقط بلندترین فرم (تجربه‌های بد و خوب هم‌وزن می‌شوند)
-    scores = _average_scores(comments)
+    scores = _average_scores(comments, professor.name)
     polarity = _theme_polarity(entries)
     opinions = [score for _, score in entries]
     positive = sum(1 for score in opinions if score > 0)
@@ -697,7 +723,7 @@ def _sample_opinions(
             if not self_mentioned and attribution.get(professor_name, 0) == 0:
                 continue
         # رکوردهای ساختاریافته‌ی فرم استادشناسی «نظر آزاد» نیستند.
-        if "🎓" in text and "📒" in text and "📖" in text:
+        if "پیوستگی و یکپارچگی تدریس" in text or ("🎓" in text and "📒" in text and "📖" in text):
             continue
         # پیام‌های دارای شماره‌تلفن/شناسه یا لینک را برای حفظ حریم خصوصی نیاور.
         if re.search(r"https?://|t\.me/|@[\w]+|\b\d{7,}\b", text, re.I):
@@ -1405,6 +1431,9 @@ OPINION_INTENT_MARKERS = (
     "چطور",
     "چگونه",
     "چجور",
+    "چه جور",
+    "چه استاد",
+    "استادیه",
     "خوب",
     "بد ",
     "سخت",
@@ -1416,6 +1445,13 @@ OPINION_INTENT_MARKERS = (
     "پیشنهاد",
     "مناسب",
     "راضی",
+    "نظرات",
+    "نظر دانشجو",
+    "بگو",
+    "بگین",
+    "بگوین",
+    "معرفی",
+    "ببینم",
 )
 COMPARISON_MARKERS = ("یا", "بهتر", "کدوم", "کدام", "مقایسه", "مناسب", "بردارم")
 
