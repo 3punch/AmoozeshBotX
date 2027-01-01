@@ -24949,338 +24949,6 @@
   "کاملیا دهقانی کهنه شهری": {
    "verified": [
     {
-     "claim_id": "829510eb70ab3a26",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": null,
-     "aspect": "attendance",
-     "claim": "۵ بار تاخیر داشتم و یبار زودتر از کلاسش رفتم (چون داشتم میمردم)",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 1.0,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 91341,
-      "date": "2026-09-14",
-      "reply_to": 91330,
-      "thread_id": 91291
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "d8f6640b813f85b0",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": null,
-     "aspect": "schedule",
-     "claim": "دهقان چناری ترم پیش اولین کلاسش ۸ صبح شنبه بود",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 1.0,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 90743,
-      "date": "2026-09-12",
-      "reply_to": 90737,
-      "thread_id": 90737
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "bbede566e6f9908d",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": null,
-     "aspect": "availability",
-     "claim": "تو چت میگفتیم استاد جنگ شد بیت رو زدن میگفت انشالله که جنگ نمیشه",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 1.0,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 90743,
-      "date": "2026-09-12",
-      "reply_to": 90737,
-      "thread_id": 90737
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "1d8a89e178dfd68d",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": null,
-     "aspect": "schedule",
-     "claim": "2 تا 3 واحد با دهقان دارم",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 1.0,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 90393,
-      "date": "2026-09-11",
-      "reply_to": null,
-      "thread_id": 90393
-     },
-     "context_used": false
-    },
-    {
-     "claim_id": "fc488aea2b0ebac0",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": null,
-     "aspect": "resources",
-     "claim": "دهقان از جزوه لطفی استفاده می‌کند",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 0.918,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 102389,
-      "date": "2026-11-12",
-      "reply_to": 102385,
-      "thread_id": 102385
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "c235158dc94e8ffa",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": null,
-     "aspect": "behavior",
-     "claim": "آدم گیری نیست ولی بهتره بری کلاسش هاشون چون خودش خیلی مسئولیت پذیریه از بچه ها همون انتظار رو داره برا همین میگم برید",
-     "polarity": "positive",
-     "evidence": "direct",
-     "confidence": 0.918,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 90844,
-      "date": "2026-09-12",
-      "reply_to": 90842,
-      "thread_id": 90821
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "84b9928b470063be",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": null,
-     "aspect": "attendance",
-     "claim": "دهقان خیلی براس مهمه تمارین حضور",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 0.918,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 90132,
-      "date": "2026-09-09",
-      "reply_to": 90127,
-      "thread_id": 90127
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "c38d1e706363d771",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": "نظریه محاسبه",
-     "aspect": "grading",
-     "claim": "خیلی خوب نمره داد",
-     "polarity": "positive",
-     "evidence": "direct",
-     "confidence": 0.918,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 79496,
-      "date": "2026-08-18",
-      "reply_to": 79494,
-      "thread_id": 79489
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "0576ba9e1db10e3b",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": "نظریه محاسبه",
-     "aspect": "grading",
-     "claim": "به جاش نمره میده خوبی میده",
-     "polarity": "positive",
-     "evidence": "direct",
-     "confidence": 0.918,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 79497,
-      "date": "2026-08-18",
-      "reply_to": 79494,
-      "thread_id": 79489
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "1a73d0b1e31ba309",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": null,
-     "aspect": "resources",
-     "claim": "جزوه لطفی 10 برابر جزوه دهقان بود",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 0.816,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 102389,
-      "date": "2026-11-12",
-      "reply_to": 102385,
-      "thread_id": 102385
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "e38cfb5c681c9887",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": "نظریه محاسبه",
-     "aspect": "teaching",
-     "claim": "فصل ۲ رو تموم کرده بود",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 0.816,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 102403,
-      "date": "2026-11-12",
-      "reply_to": 102402,
-      "thread_id": 102347
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "5ff044855788133f",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": "بهینه سازی خطی",
-     "aspect": "teaching",
-     "claim": "کمی اول کارشه نیاز به تجربه داره",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 0.816,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 81672,
-      "date": "2026-08-22",
-      "reply_to": 81671,
-      "thread_id": 81631
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "5ff044855788133f",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": "بهینه سازی خطی",
-     "aspect": "teaching",
-     "claim": "کمی اول کارشه نیاز به تجربه داره",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 0.816,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 81672,
-      "date": "2026-08-22",
-      "reply_to": 81671,
-      "thread_id": 81631
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "3607cf5607f01138",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": "نظریه محاسبه",
-     "aspect": "grading",
-     "claim": "خیلی خوب نمره داد ک",
-     "polarity": "positive",
-     "evidence": "direct",
-     "confidence": 0.816,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 79497,
-      "date": "2026-08-18",
-      "reply_to": 79494,
-      "thread_id": 79489
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "20344fe208b93f02",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": null,
-     "aspect": "resources",
-     "claim": "خیلی از دانشجویان راحت‌تر بودند چون جزوه لطفی داشتند",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 0.714,
-     "status": "verified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 102389,
-      "date": "2026-11-12",
-      "reply_to": 102385,
-      "thread_id": 102385
-     },
-     "context_used": true
-    }
-   ],
-   "conflicting": [
-    {
      "claim_id": "a0483237f73b4499",
      "professor": "کاملیا دهقانی کهنه شهری",
      "course": null,
@@ -25289,7 +24957,7 @@
      "polarity": "negative",
      "evidence": "direct",
      "confidence": 0.918,
-     "status": "conflicting",
+     "status": "verified",
      "terms": [
       "1404"
      ],
@@ -25311,7 +24979,7 @@
      "polarity": "negative",
      "evidence": "direct",
      "confidence": 0.867,
-     "status": "conflicting",
+     "status": "verified",
      "terms": [
       "1404"
      ],
@@ -25328,12 +24996,12 @@
      "claim_id": "2048d78199140011",
      "professor": "کاملیا دهقانی کهنه شهری",
      "course": null,
-     "aspect": "teaching",
+     "aspect": "grading",
      "claim": "تمارین و ازمون هارو انجام بده و هرکاری نیگه انجام بده میانترم رو هم بده نمرت خوب میصه",
      "polarity": "positive",
      "evidence": "direct",
      "confidence": 0.765,
-     "status": "conflicting",
+     "status": "verified",
      "terms": [
       "1404"
      ],
@@ -25355,7 +25023,7 @@
      "polarity": "negative",
      "evidence": "direct",
      "confidence": 0.714,
-     "status": "conflicting",
+     "status": "verified",
      "terms": [
       "1404"
      ],
@@ -25369,30 +25037,9 @@
      "context_used": true
     }
    ],
+   "conflicting": [],
    "outdated": [],
    "unverified": [
-    {
-     "claim_id": "1bc2694276c0838d",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": null,
-     "aspect": "teaching",
-     "claim": "دهقان چناری اره ولی کاملیا دهقانی راحته از اینا نمی‌خواد همون کلاسو برن نمرشون تضمینه",
-     "polarity": "mixed",
-     "evidence": "hearsay",
-     "confidence": 0.52,
-     "status": "unverified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 108363,
-      "date": "2026-12-14",
-      "reply_to": 108361,
-      "thread_id": 108316
-     },
-     "context_used": true
-    },
     {
      "claim_id": "e34a6ab3b232c8b6",
      "professor": "کاملیا دهقانی کهنه شهری",
@@ -25412,50 +25059,6 @@
       "date": "2026-12-12",
       "reply_to": 108042,
       "thread_id": 108036
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "b1abcb6fe2d1ce02",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": "نظریه محاسبه",
-     "aspect": "teaching",
-     "claim": "فصل ۳ رو تموم کرده",
-     "polarity": "neutral",
-     "evidence": "hearsay",
-     "confidence": 0.52,
-     "status": "unverified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 102403,
-      "date": "2026-11-12",
-      "reply_to": 102402,
-      "thread_id": 102347
-     },
-     "context_used": true
-    },
-    {
-     "claim_id": "0f162fe41cc72eff",
-     "professor": "کاملیا دهقانی کهنه شهری",
-     "course": null,
-     "aspect": "other",
-     "claim": "ایکاش با دهقان بده نه لطفی",
-     "polarity": "neutral",
-     "evidence": "direct",
-     "confidence": 0.51,
-     "status": "unverified",
-     "terms": [
-      "1404"
-     ],
-     "source": {
-      "export": "result.json",
-      "message_id": 82504,
-      "date": "2026-08-22",
-      "reply_to": 82495,
-      "thread_id": 82492
      },
      "context_used": true
     },
@@ -25482,20 +25085,7 @@
      "context_used": false
     }
    ],
-   "conflicts": [
-    {
-     "aspect": "teaching",
-     "positive": [
-      "2048d78199140011"
-     ],
-     "negative": [
-      "a0483237f73b4499",
-      "927347fbe9ce9ca5",
-      "e4e58f34c3ee5fe0"
-     ],
-     "note": "نظرهای معتبر متضاد دربارهٔ این جنبه ثبت شده است؛ کاربر از هر دو سو آگاه شود."
-    }
-   ]
+   "conflicts": []
   },
   "بهروز صفایی زاده": {
    "verified": [

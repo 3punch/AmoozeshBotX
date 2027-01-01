@@ -191,14 +191,23 @@ def _canon_entity(value: str | None, allowed: set[str]) -> str | None:
     if norm in ("ناشناس", "نامشخص", "نمایندگان", "استاد", "دانشجو", "null", "none"):
         return None
     tokens = norm.split()
-    for candidate in allowed:
-        cn = _norm_entity(candidate)
-        if norm == cn or norm in cn or cn in norm:
+    # نام‌های دقیق همیشه برنده‌اند؛ ترتیب ثابت (sorted) تا نتیجه تکرارپذیر باشد.
+    candidates = sorted(allowed)
+    for candidate in candidates:
+        if norm == _norm_entity(candidate):
             return candidate
+    # تطبیق جزئی فقط وقتی یکتا باشد: «دهقان» هم بخشی از «سهیلا دهقان چناری»
+    # است و هم «کاملیا دهقانی کهنه شهری»؛ نام مبهم نباید به یکی از آن‌ها
+    # چسبانده شود (قبلاً ادعاهای دهقان چناری به کاملیا نسبت داده می‌شد).
+    partial = [c for c in candidates if norm in _norm_entity(c) or _norm_entity(c) in norm]
+    if len(partial) == 1:
+        return partial[0]
+    if len(partial) > 1:
+        return None
     # «استاد کارگر» ← «رضا کارگر» وقتی نام‌خانوادگی یکتاست
     if tokens:
         surname = tokens[-1]
-        matches = [c for c in allowed if _norm_entity(c).split()[-1] == surname]
+        matches = [c for c in candidates if _norm_entity(c).split()[-1] == surname]
         if len(matches) == 1 and len(surname) >= 3:
             return matches[0]
     return None

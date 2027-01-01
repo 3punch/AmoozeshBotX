@@ -402,30 +402,45 @@ def verify_analysis_text(text: str, context: str) -> tuple[bool, str]:
     return True, "ok"
 
 
-def _foreign_professor(store, text: str, context: str) -> str | None:
-    """استادی که مدل نام برده ولی اصلاً در زمینه‌ی داده‌شده نیست (توهم هویتی).
+def _foreign_professor(
+    store, text: str, context: str, allowed_names: list[str] | None = None
+) -> str | None:
+    """استادی که مدل نام برده ولی در پرسش/زمینه‌ی مجاز نیست (توهم هویتی).
 
     مدل‌های کوچک گاهی استادِ سؤال دیگری را وارد پاسخ می‌کنند؛ نام خانوادگی
     باید در همان زمینه‌ای باشد که جلوی مدل گذاشته‌ایم، وگرنه پاسخ رد است.
+    اگر پرسش نام استاد(های) مشخصی را آورده باشد، نام استادهای دیگر هم بیگانه
+    است؛ مثلاً پاسخ درباره‌ی «کاملیا دهقانی» نباید «دهقان چناری» را بیاورد،
+    حتی اگر آن نام در متن خام زمینه باشد.
     """
     ntext = normalize(text)
     ncontext = normalize(context)
+    allowed = set(allowed_names or [])
     for professor in store.professors:
         surname = normalize(professor.name).split()[-1:]  # آخرین توکن نام
         if not surname:
             continue
         surname = surname[0]
-        if len(surname) >= 4 and surname in ntext and surname not in ncontext:
+        if len(surname) < 4:
+            continue
+        # تطبیق واژه‌ی کامل تا «شهری» داخل «شهریه» خطا نشود.
+        if not re.search(rf"(?<!\w){re.escape(surname)}(?!\w)", ntext):
+            continue
+        if allowed and professor.name not in allowed:
+            return professor.name
+        if surname not in ncontext:
             return professor.name
     return None
 
 
-def _assess(text: str, context: str, store) -> tuple[bool, str]:
+def _assess(
+    text: str, context: str, store, allowed_names: list[str] | None = None
+) -> tuple[bool, str]:
     """اعتبارسنجی کامل: عددسازی/زبان (verify) + نام استاد بیگانه."""
     ok, why = verify_analysis_text(text, context)
     if not ok:
         return ok, why
-    foreign = _foreign_professor(store, text, context)
+    foreign = _foreign_professor(store, text, context, allowed_names)
     if foreign:
         return False, f"نام استاد خارج از داده: {foreign}"
     return True, "ok"
@@ -527,7 +542,8 @@ def analyze(store, query: str, provider: str = "local") -> dict:
         }
 
     text = fallback.sanitize_model_text(raw, allow_verdict=True, limit=2500)
-    ok, why = _assess(text, context, store)
+    allowed_names = list(meta.get("professors") or []) or None
+    ok, why = _assess(text, context, store, allowed_names)
     # آستانه‌ی retry برای زمینه‌ی باریک پایین‌تر است: اول زمینه حقایق ساخت‌یافته
     # (تقطیرشده/ادعا/عددی) است، پس بریدن سرِ زمینه دقیقاً آن‌ها را نگه می‌دارد.
     retry_threshold = 1800 if slim else 3000
@@ -538,7 +554,7 @@ def analyze(store, query: str, provider: str = "local") -> dict:
             short = context[:2000].rstrip() if slim else context[: len(context) // 2].rstrip()
             raw2 = _generate(provider, build_analysis_messages(query, short))
             text2 = fallback.sanitize_model_text(raw2, allow_verdict=True, limit=2500)
-            ok2, why2 = _assess(text2, short, store)
+            ok2, why2 = _assess(text2, short, store, allowed_names)
             if ok2:
                 raw, text, ok, why, context = raw2, text2, ok2, why2, short
         except (llm.LLMError, api_llm.APIError):

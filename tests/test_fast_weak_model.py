@@ -240,6 +240,34 @@ def test_full_context_still_has_raw_comments() -> None:
     assert longest[:80] in ctx
 
 
+def test_ambiguous_surname_not_assigned_to_one_professor() -> None:
+    from knowledge.claims import _canon_entity
+
+    names = {"سهیلا دهقان چناری", "کاملیا دهقانی کهنه شهری"}
+    assert _canon_entity("دهقان", names) is None
+    assert _canon_entity("دهقان چناری", names) == "سهیلا دهقان چناری"
+    assert _canon_entity("کاملیا دهقانی", names) == "کاملیا دهقانی کهنه شهری"
+
+
+def test_kamlia_context_has_no_daghani_chenari_data() -> None:
+    ctx, meta = deep.build_deep_context(
+        bot.STORE, "کاملیا دهقانی کهنه شهری چطور استادی است؟", slim=True
+    )
+    assert meta["professors"] == ["کاملیا دهقانی کهنه شهری"]
+    assert "دهقان چناری" not in ctx
+    assert "۸ صبح شنبه" not in ctx
+    assert "مهربونه" in ctx
+
+
+def test_other_professor_name_is_rejected_for_single_professor_query() -> None:
+    ctx, _ = deep.build_deep_context(
+        bot.STORE, "کاملیا دهقانی کهنه شهری چطور استادی است؟", slim=True
+    )
+    text = "نتیجه: نظرها کم ولی مثبت است.\n• دهقان چناری خیلی خوب است."
+    ok, why = deep._assess(text, ctx, bot.STORE, ["کاملیا دهقانی کهنه شهری"])
+    assert not ok and "خارج از داده" in why
+
+
 def test_foreign_professor_is_rejected() -> None:
     ctx, _ = deep.build_deep_context(bot.STORE, "استاد غلامیان چطوره؟", slim=True)
     # استادی را پیدا کن که نام خانوادگی‌اش در این زمینه نیست.
