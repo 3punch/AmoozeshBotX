@@ -1,7 +1,8 @@
 """مسیر سریع قطعی (بدون مدل) + حالت slim مدل محلی ضعیف.
 
-قصد: سؤال factی فوری و قطعی از داده جواب بگیرد و مدل صدا زده نشود؛ سؤال نظری
-همچنان با مدل تحلیل شود ولی با زمینه‌ی باریک/پرامپت ساخت‌یافته و خروجی کوتاه.
+قصد: سؤال factی و نظریِ پاسخ‌پذیر فوری و قطعی از داده جواب بگیرد و مدل صدا زده
+نشود؛ فقط سؤال آزادِ باقی‌مانده با مدل تحلیل شود، آن هم با زمینه‌ی باریک/
+پرامپت ساخت‌یافته و خروجی کوتاه.
 """
 
 from __future__ import annotations
@@ -58,12 +59,15 @@ def test_fact_answer_eligibility_without_model() -> None:
     assert text and "مجاز نیست" in text
 
 
-def test_fact_answer_opinion_goes_to_model() -> None:
+def test_fact_answer_opinion_is_not_fact() -> None:
+    # لایه‌ی fact برای نظر None می‌دهد، ولی لایه‌ی opinion قطعی جواب دارد.
     assert fallback.fact_answer(bot.STORE, "استاد همامی چطوره؟") is None
+    assert fallback.opinion_answer(bot.STORE, "استاد همامی چطوره؟")
 
 
-def test_fact_answer_comparison_goes_to_model() -> None:
+def test_fact_answer_comparison_is_not_fact() -> None:
     assert fallback.fact_answer(bot.STORE, "غلامیان یا تهرانیان؟") is None
+    assert fallback.opinion_answer(bot.STORE, "غلامیان یا تهرانیان؟")
 
 
 def test_fact_answer_greeting_goes_to_model() -> None:
@@ -96,10 +100,44 @@ def test_schedule_question_never_calls_model(monkeypatch) -> None:
     assert "همامی" in message.sent[-1]
 
 
-def test_opinion_question_still_needs_model(monkeypatch) -> None:
+def test_opinion_question_never_calls_model(monkeypatch) -> None:
     monkeypatch.setattr(bot, "analysis_provider", lambda: None)
-    message = _run("استاد ابوالقاسمی چطور استادی است؟")
+
+    def run_deep_must_not_run(*_args, **_kwargs):
+        raise AssertionError("opinion questions must bypass the model")
+
+    monkeypatch.setattr(bot, "run_deep", run_deep_must_not_run)
+    message = _run("استاد همامی چطوره؟")
+    assert "همامی" in message.sent[-1]
+    assert bot.MODEL_UNAVAILABLE_MESSAGE not in message.sent[-1]
+
+
+def test_comparison_question_never_calls_model(monkeypatch) -> None:
+    monkeypatch.setattr(bot, "analysis_provider", lambda: None)
+
+    def run_deep_must_not_run(*_args, **_kwargs):
+        raise AssertionError("comparison questions must bypass the model")
+
+    monkeypatch.setattr(bot, "run_deep", run_deep_must_not_run)
+    message = _run("غلامیان یا تهرانیان؟")
+    assert "مقایسه" in message.sent[-1]
+    assert bot.MODEL_UNAVAILABLE_MESSAGE not in message.sent[-1]
+
+
+def test_opinion_about_unknown_professor_needs_model(monkeypatch) -> None:
+    monkeypatch.setattr(bot, "analysis_provider", lambda: None)
+    message = _run("استاد محمدی چطور استادی است؟")
     assert message.sent[-1] == bot.MODEL_UNAVAILABLE_MESSAGE
+
+
+def test_aspect_question_uses_verified_claims() -> None:
+    text = fallback.opinion_answer(bot.STORE, "نمره‌دهی غلامیان چطوره؟")
+    assert text and "غلامیان" in text and "نظر" in text
+
+
+def test_opinion_answer_abstains_without_opinion_intent() -> None:
+    assert fallback.opinion_answer(bot.STORE, "غلامیان رو دیدم امروز") is None
+    assert fallback.opinion_answer(bot.STORE, "سلام") is None
 
 
 # ---------------------------------------------------------------- slim context

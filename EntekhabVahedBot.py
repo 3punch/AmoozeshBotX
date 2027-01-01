@@ -530,10 +530,12 @@ async def _handle_message_inner(update: Update, context: BaleContext) -> None:
     # کاربر فرستاده نمی‌شود.
     reaction_facts = fallback.answer(STORE, user_text)
 
-    # مسیر سریعِ قطعی: سؤال‌های صرفاً factی (مجاز بودن، زمان/امتحان/واحد درس،
-    # ارائه‌های این ترم، ابهام نام) از جدول و قوانین با قطعیت
+    # مسیر سریعِ قطعی: سؤال‌های factی (مجاز بودن، زمان/امتحان/واحد درس،
+    # ارائه‌های این ترم، ابهام نام) و سؤال‌های نظریِ پاسخ‌پذیر از آرشیو
+    # (نظر تک‌استاد، جنبه‌ی نمره‌دهی/حضور/امتحان، مقایسه‌ی دو استاد) با قطعیت
     # جواب می‌گیرند و مدل اصلاً صدا زده نمی‌شود — فوری و بدون ریسک عددسازی.
-    fact_text = fallback.fact_answer(STORE, user_text)
+    # مدل فقط برای سؤال‌های آزادِ باقی‌مانده صدا زده می‌شود.
+    fact_text = fallback.fact_answer(STORE, user_text) or fallback.opinion_answer(STORE, user_text)
     if fact_text:
         log.info("پاسخ قطعی داده‌ای بدون مدل: %s", user_text[:60])
         if reaction_facts:
@@ -543,7 +545,7 @@ async def _handle_message_inner(update: Update, context: BaleContext) -> None:
         await _maybe_send_voice(message, context, fact_text)
         return
 
-    # هر پرسش نظری به‌طور خودکار با مدل تحلیل می‌شود؛ کاربر گزینه‌ای انتخاب نمی‌کند.
+    # پرسش آزادِ باقی‌مانده با مدل تحلیل می‌شود؛ کاربر گزینه‌ای انتخاب نمی‌کند.
     try:
         placeholder = await message.reply_text("⏳ در حال تحلیل با مدل هوش مصنوعی…")
     except (BadRequest, BaleError) as exc:
