@@ -1006,6 +1006,9 @@ def courses_for_professor(store, name: str, limit: int = 6, course_norm: str = "
         schedule = format_schedule(row.get("زمان‌بندی تشکیل کلاس"))
         name_ = _cell(row.get("نام درس")) or "درس"
         details = [schedule or "زمان اعلام نشده"]
+        exam = format_exam(row.get("زمان امتحان"))
+        if exam:
+            details.append(f"امتحان: {exam}")
         capacity = _cell(row.get("حداکثر ظرفیت"))
         if capacity:
             details.append(f"ظرفیت {_fa(capacity)}")
@@ -1353,7 +1356,11 @@ def fact_answer(store, query: str) -> str | None:
             )
         )
         asks_schedule = bool(re.search(r"چه\s*زمانی|زمان|ساعت|کی\s*(?:ارائه|کلاس)", nquery))
-        if asks_classes or asks_schedule:
+        # «امتحان X با Y کی هست؟» fact است (تاریخ امتحان از جدول)، نه سؤال نظریِ جنبه‌ی امتحان.
+        asks_exam_time = "امتحان" in nquery and bool(
+            re.search(r"کی|چه\s*زمانی|چه\s*روزی|ساعت", nquery)
+        )
+        if asks_classes or asks_schedule or asks_exam_time:
             return professor_courses_answer(store, named[0], course=course_norm)
         # «استاد X چطور است؟» سؤال نظری است؛ factی در کار نیست.
         return None
@@ -1374,6 +1381,208 @@ def fact_answer(store, query: str) -> str | None:
         if has_fact_marker or set(keywords) <= top_name_tokens:
             return courses_answer(store, rows, query)
     return None
+
+
+# ---------------------------------------------------------- پاسخ نظری قطعی
+#
+# سؤال نظریِ تک‌استاد و مقایسه‌ی دو استاد هم داده‌ی کافی برای پاسخ قطعی دارند:
+# نظرهای واقعی آرشیو (professors.txt) و ادعاهای مستند (knowledge_index).
+# این‌ها فوری جواب می‌گیرند و مدل اصلاً صدا زده نمی‌شود؛ مدل فقط برای سؤال‌های
+# آزادِ باقی‌مانده (توصیه‌ی درسی، گفت‌وگو، استاد ناشناس) می‌ماند. هرجا سند
+# کافی نیست، صریحاً گفته می‌شود «سندی در آرشیو نیست» به‌جای حدس.
+
+ASPECT_QUESTIONS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("grading", "نمره‌دهی", ("نمره", "ارفاق", "تصحیح")),
+    ("attendance", "حضور و غیاب", ("حضور", "غیاب")),
+    ("exam", "امتحان", ("امتحان", "آزمون", "میانترم", "میان ترم", "پایانترم")),
+    ("teaching", "تدریس", ("تدریس", "توضیح", "درس میده", "درس میدهد")),
+    ("behavior", "رفتار و برخورد", ("رفتار", "برخورد", "اخلاق", "محترم")),
+    ("resources", "جزوه و منابع", ("جزوه", "منبع", "نمونه سوال")),
+)
+ASPECT_LABELS = {key: label for key, label, _words in ASPECT_QUESTIONS}
+
+OPINION_INTENT_MARKERS = (
+    "چطور",
+    "چگونه",
+    "چجور",
+    "خوب",
+    "بد ",
+    "سخت",
+    "راحت",
+    "ارزش",
+    "بردارم",
+    "نگیرم",
+    "بگیرم",
+    "پیشنهاد",
+    "مناسب",
+    "راضی",
+)
+COMPARISON_MARKERS = ("یا", "بهتر", "کدوم", "کدام", "مقایسه", "مناسب", "بردارم")
+
+
+def _asked_aspect(query: str) -> str | None:
+    """جنبه‌ای که پرسش صریحاً درباره‌اش است، یا None اگر کلی پرسیده شده."""
+    norm = normalize(query)
+    tokens = set(norm.split())
+    for aspect, _label, words in ASPECT_QUESTIONS:
+        for word in words:
+            if aspect == "attendance":
+                # «امتحان حضوری» حضور و غیاب نیست.
+                if word in tokens:
+                    return aspect
+            elif word in tokens or word in norm:
+                return aspect
+    return None
+
+
+def _claims_profile(name: str) -> dict | None:
+    """پروفایل ادعاهای استاد از ایندکس دانش؛ بارگذاری تنبل تا import چرخه‌ای نشود."""
+    try:
+        from knowledge.rag import load as _load_index
+    except ImportError:  # pragma: no cover - در مسیر استقرار همیشه هست
+        return None
+    index = _load_index()
+    if not index:
+        return None
+    profiles = index.get("profiles", {}) or {}
+    if name in profiles:
+        return profiles[name]
+
+    def _key(value: str) -> str:
+        return normalize(value).replace(" ", "").replace("‌", "")
+
+    wanted = _key(name)
+    for key, profile in profiles.items():
+        if _key(key) == wanted:
+            return profile
+    return None
+
+
+def _claim_quote(claim: dict) -> str:
+    text = " ".join(str(claim.get("claim") or "").split())
+    return text[:140] + ("…" if len(text) > 140 else "")
+
+
+def _claims_aspect_section(name: str, aspect: str) -> str | None:
+    """بخش ادعاهای یک جنبه: شمارش مثبت/منفی مستند، تعارض، یا fallback تأییدنشده."""
+    profile = _claims_profile(name)
+    if not profile:
+        return None
+    aspect_fa = ASPECT_LABELS.get(aspect, aspect)
+    active = [
+        c
+        for c in (profile.get("verified", []) + profile.get("conflicting", []))
+        if c.get("aspect") == aspect
+    ]
+    positives = [c for c in active if c.get("polarity") == "positive"]
+    negatives = [c for c in active if c.get("polarity") == "negative"]
+    if positives or negatives:
+        lines = []
+        if positives and negatives:
+            lines.append(
+                f"📋 درباره‌ی {aspect_fa} نظرها دو دسته است: "
+                f"{_fa(len(positives))} نظر مثبت و {_fa(len(negatives))} نظر منفیِ مستند؛ "
+                "تجربه‌ها متفاوت است و هر دو سو را بخوان:"
+            )
+        elif positives:
+            lines.append(
+                f"📋 درباره‌ی {aspect_fa} در آرشیو {_fa(len(positives))} نظر مثبتِ مستند ثبت شده است:"
+            )
+        else:
+            lines.append(
+                f"📋 درباره‌ی {aspect_fa} در آرشیو {_fa(len(negatives))} نظر منفیِ مستند ثبت شده است:"
+            )
+        for claim in positives[:2] + negatives[:2]:
+            sign = "＋" if claim.get("polarity") == "positive" else "－"
+            lines.append(f"{sign} “{_claim_quote(claim)}”")
+        return "\n".join(lines)
+
+    # اعترافِ دانشجو به تقلب/استفاده از هوش مصنوعی ارزیابی استاد نیست؛ نشان نده.
+    confess_markers = ("تقلب میکرد", "تقلب کردیم", "تقلب می‌کن", "دادیم هوش", "هوش مصنوعی دادیم")
+    fallback_claims = [
+        c
+        for c in (profile.get("unverified", []) + profile.get("outdated", []))
+        if c.get("aspect") == aspect
+        and not any(marker in str(c.get("claim") or "") for marker in confess_markers)
+    ][:2]
+    if fallback_claims:
+        lines = [
+            f"📋 نظرِ مستندِ تأییدشده‌ای درباره‌ی {aspect_fa} نیست؛ "
+            "این شاهدهای تأییدنشده‌ی آرشیو را هم ببین:"
+        ]
+        for claim in fallback_claims:
+            label = "تأییدنشده" if claim.get("status") == "unverified" else "قدیمی"
+            date = str((claim.get("source") or {}).get("date") or "")[:4]
+            suffix = f" ({label}، {_fa(date)})" if date else f" ({label})"
+            lines.append(f"• “{_claim_quote(claim)}”{suffix}")
+        return "\n".join(lines)
+    return f"📋 درباره‌ی {aspect_fa}ِ این استاد سند مستقیمی در آرشیو نیست."
+
+
+def _asked_course_norm(store, query: str) -> str:
+    """نزدیک‌ترین نام درس به پرسش (همان منطق answer/fact_answer) یا «»."""
+    query_tokens = set(normalize(query).split())
+    best_overlap = 0
+    course_norm = ""
+    for row in store.match_courses(store.keywords(query)):
+        candidate = normalize(_cell(row.get("نام درس")))
+        tokens = set(candidate.split())
+        if not tokens:
+            continue
+        overlap = len(tokens & query_tokens)
+        need = min(len(tokens), max(1, len(tokens) - 1))
+        if overlap >= need and overlap > best_overlap:
+            course_norm, best_overlap = candidate, overlap
+    return course_norm
+
+
+def opinion_answer(store, query: str) -> str | None:
+    """پاسخ قطعیِ بدون مدل برای سؤال نظریِ تک‌استاد/مقایسه؛ وگرنه None (← مدل)."""
+    keywords = store.keywords(query)
+    if not keywords:
+        return None
+    matches = store.match_professors(keywords)
+    named = [professor.name for professor, is_named in matches if is_named]
+    if not named:
+        return None
+
+    nquery = normalize(query)
+    if len(named) >= 2:
+        tokens = set(nquery.split())
+        looks_like_compare = (
+            "یا" in tokens
+            or any(marker in nquery for marker in COMPARISON_MARKERS[1:])
+            or _is_opinion(query)
+            or len(nquery.split()) <= 8
+        )
+        ordered = named[:3]
+        ordered.sort(key=lambda name: nquery.find(_surname(name)) % max(len(nquery), 1))
+        if not looks_like_compare:
+            return None
+        return compare_answer(store, ordered)
+
+    name = named[0]
+    aspect = _asked_aspect(query)
+    opinionish = (
+        aspect is not None
+        or _is_opinion(query)
+        or _is_question(query)
+        or any(marker in nquery for marker in OPINION_INTENT_MARKERS)
+    )
+    if not opinionish:
+        return None
+
+    course_norm = _asked_course_norm(store, query)
+    general = professor_answer(store, name, course=course_norm, query=query)
+    if aspect is None:
+        return general
+
+    section = _claims_aspect_section(name, aspect)
+    if section is None:
+        return general
+    if general:
+        return f"{section}\n\n{general}"
+    return section
 
 
 # ---------------------------------------------------------------- پاکسازی مدل

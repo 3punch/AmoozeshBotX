@@ -548,7 +548,7 @@ def test_end_to_end():
     old_run_deep = bot.run_deep
     ctx = types.SimpleNamespace(bot=types.SimpleNamespace(id=1, username="amoozeshbot"))
     try:
-        # ۱) هیچ مدلی در دسترس نیست ⇒ پیام صریح خطا، نه quick answer
+        # ۱) هیچ مدلی در دسترس نیست ⇒ پاسخ قطعیِ داده‌محور بدون مدل فرستاده می‌شود
         bot.analysis_provider = lambda: None
 
         def run_deep_must_not_run(*_a, **_kw):
@@ -558,12 +558,16 @@ def test_end_to_end():
         msg_fast = FakeMessage("استاد آذر ابوالقاسمی چطور استادی هستن")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_fast), ctx))
         check(
-            "بدون مدل، quick answer فرستاده نشد",
-            msg_fast.answers[-1] == bot.MODEL_UNAVAILABLE_MESSAGE
-            and "ارفاق" not in msg_fast.answers[-1],
+            "بدون مدل، پاسخ قطعی آرشیو فرستاده شد",
+            "ابوالقاسمی" in msg_fast.sent[-1]
+            and msg_fast.sent[-1] != bot.MODEL_UNAVAILABLE_MESSAGE,
             str(msg_fast.sent),
         )
-        check("پیام «در حال تحلیل» پاک شد", msg_fast.placeholders[0].deleted == 1)
+        check(
+            "پیام «در حال تحلیل» ساخته نشد",
+            all(not ph.text.startswith("⏳") for ph in msg_fast.placeholders),
+            str([ph.text[:30] for ph in msg_fast.placeholders]),
+        )
         check(
             "هیچ دکمه‌ی inline (تحلیل/API/لغو) زیر پاسخ نیست",
             all(not hasattr(m, "inline_keyboard") for m in msg_fast.markups if m is not None),
@@ -590,10 +594,14 @@ def test_end_to_end():
             )
 
         bot.run_deep = fake_run_deep
-        msg = FakeMessage("غلامیان یا تهرانیان؟")
+        msg = FakeMessage("برای ترم بعد چه انتظاری می‌تونم از انتخاب واحد داشته باشم؟")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg), ctx))
         reply = msg.answers[-1]
-        check("تحلیل خودکار اجرا شد", queries == [("غلامیان یا تهرانیان؟", "api")], str(queries))
+        check(
+            "تحلیل خودکار اجرا شد",
+            queries == [("برای ترم بعد چه انتظاری می‌تونم از انتخاب واحد داشته باشم؟", "api")],
+            str(queries),
+        )
         check(
             "پاسخ با عنوان تحلیل شروع می‌شود",
             reply.startswith("🤖 تحلیل با مدل هوش مصنوعی"),
@@ -614,11 +622,11 @@ def test_end_to_end():
             )
 
         bot.run_deep = failing_run_deep
-        msg_err = FakeMessage("استاد ایزدیخواه چطوره؟")
+        msg_err = FakeMessage("استاد محمدی چطوره؟")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_err), ctx))
         check(
             "خطای مدل ⇒ quick answer فرستاده نشد و پیام خطا رسید",
-            msg_err.answers[-1].startswith("⚠️") and "ایزدیخواه" not in msg_err.answers[-1],
+            msg_err.answers[-1].startswith("⚠️") and "محمدی" not in msg_err.answers[-1],
             msg_err.answers[-1][:80],
         )
 
@@ -795,8 +803,8 @@ def test_api_analysis_end_to_end():
     try:
         ctx = types.SimpleNamespace(bot=types.SimpleNamespace(id=1, username="b"))
 
-        # ۱) یک پیام ساده ⇒ یک تحلیل کامل، بدون کلیک روی دکمه
-        msg = FakeMessage("غلامیان یا تهرانیان؟")
+        # ۱) یک پرسش آزاد ⇒ یک تحلیل کامل با مدل، بدون کلیک روی دکمه
+        msg = FakeMessage("به نظرت برای مبانی آنالیز ریاضی چه استادی بهتر است؟")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg), ctx))
         reply = msg.answers[-1]
         check("پیام معمولی خودکار تحلیل شد", "🤖 تحلیل با مدل هوش مصنوعی" in reply, reply[:60])
@@ -810,7 +818,7 @@ def test_api_analysis_end_to_end():
 
         # ۲) خطای سرویس ⇒ پیام خطا، نه quick answer
         FakeOpenAI.mode = "401"
-        msg_err = FakeMessage("غلامیان یا تهرانیان؟")
+        msg_err = FakeMessage("به نظرت برای مبانی آنالیز ریاضی چه استادی بهتر است؟")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_err), ctx))
         err_reply = msg_err.answers[-1]
         check("خطای سرویس پیام خطا داد", err_reply.startswith("⚠️"), err_reply[:80])
@@ -1112,7 +1120,7 @@ def test_analysis_has_no_user_limit():
         check("موتور تحلیل انتخاب شد", bot.analysis_provider() == "api")
         # سه پرسش متوالی ⇒ سه تحلیل؛ هیچ سقفی وجود ندارد.
         for _ in range(3):
-            message = FakeMessage("غلامیان یا تهرانیان؟")
+            message = FakeMessage("به نظرت برای مبانی آنالیز ریاضی چه استادی بهتر است؟")
             asyncio.run(
                 bot.handle_message(
                     types.SimpleNamespace(message=message),

@@ -314,9 +314,7 @@ def build_deep_context(
             claim_context, claim_stats = build_claim_context(
                 query,
                 named,
-                max_chars=min(
-                    CLAIM_RAG_CHARS, max(600, budget // 5 if slim else budget // 4)
-                ),
+                max_chars=min(CLAIM_RAG_CHARS, max(600, budget // 5 if slim else budget // 4)),
             )
             if claim_context:
                 sections.insert(
