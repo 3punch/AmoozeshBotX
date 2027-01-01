@@ -100,28 +100,46 @@ def test_schedule_question_never_calls_model(monkeypatch) -> None:
     assert "همامی" in message.sent[-1]
 
 
-def test_opinion_question_never_calls_model(monkeypatch) -> None:
-    monkeypatch.setattr(bot, "analysis_provider", lambda: None)
+def test_opinion_question_uses_model(monkeypatch) -> None:
+    monkeypatch.setattr(bot, "analysis_provider", lambda: "local")
+    calls: list[str] = []
 
-    def run_deep_must_not_run(*_args, **_kwargs):
-        raise AssertionError("opinion questions must bypass the model")
+    async def fake_run_deep(store, query, provider="local", user_id=None):
+        calls.append(query)
+        return bot.compose_deep_text({"ok": True, "text": "نتیجه: نظرات مثبت است."})
 
-    monkeypatch.setattr(bot, "run_deep", run_deep_must_not_run)
+    monkeypatch.setattr(bot, "run_deep", fake_run_deep)
+    message = _run("استاد همامی چطوره؟")
+    assert calls == ["استاد همامی چطوره؟"]
+    assert message.sent[-1].startswith(bot.ANALYSIS_HEADER)
+
+
+def test_comparison_question_uses_model(monkeypatch) -> None:
+    monkeypatch.setattr(bot, "analysis_provider", lambda: "local")
+    calls: list[str] = []
+
+    async def fake_run_deep(store, query, provider="local", user_id=None):
+        calls.append(query)
+        return bot.compose_deep_text({"ok": True, "text": "نتیجه: غلامیان بهتر است."})
+
+    monkeypatch.setattr(bot, "run_deep", fake_run_deep)
+    message = _run("غلامیان یا تهرانیان؟")
+    assert calls == ["غلامیان یا تهرانیان؟"]
+    assert message.sent[-1].startswith(bot.ANALYSIS_HEADER)
+
+
+def test_invalid_model_output_falls_back_to_archive(monkeypatch) -> None:
+    monkeypatch.setattr(bot, "analysis_provider", lambda: "local")
+
+    async def bad_run_deep(*_args, **_kwargs):
+        return bot.compose_deep_text(
+            {"ok": False, "text": "", "reason": "نامعتبر", "model_failed": False}
+        )
+
+    monkeypatch.setattr(bot, "run_deep", bad_run_deep)
     message = _run("استاد همامی چطوره؟")
     assert "همامی" in message.sent[-1]
-    assert bot.MODEL_UNAVAILABLE_MESSAGE not in message.sent[-1]
-
-
-def test_comparison_question_never_calls_model(monkeypatch) -> None:
-    monkeypatch.setattr(bot, "analysis_provider", lambda: None)
-
-    def run_deep_must_not_run(*_args, **_kwargs):
-        raise AssertionError("comparison questions must bypass the model")
-
-    monkeypatch.setattr(bot, "run_deep", run_deep_must_not_run)
-    message = _run("غلامیان یا تهرانیان؟")
-    assert "مقایسه" in message.sent[-1]
-    assert bot.MODEL_UNAVAILABLE_MESSAGE not in message.sent[-1]
+    assert bot.NO_VALID_ANALYSIS_MESSAGE not in message.sent[-1]
 
 
 def test_opinion_about_unknown_professor_needs_model(monkeypatch) -> None:

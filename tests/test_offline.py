@@ -548,7 +548,7 @@ def test_end_to_end():
     old_run_deep = bot.run_deep
     ctx = types.SimpleNamespace(bot=types.SimpleNamespace(id=1, username="amoozeshbot"))
     try:
-        # ۱) هیچ مدلی در دسترس نیست ⇒ پاسخ قطعیِ داده‌محور بدون مدل فرستاده می‌شود
+        # ۱) هیچ مدلی در دسترس نیست ⇒ پیام در دسترس نبودن مدل، نه quick answer
         bot.analysis_provider = lambda: None
 
         def run_deep_must_not_run(*_a, **_kw):
@@ -558,15 +558,14 @@ def test_end_to_end():
         msg_fast = FakeMessage("استاد آذر ابوالقاسمی چطور استادی هستن")
         asyncio.run(bot.handle_message(types.SimpleNamespace(message=msg_fast), ctx))
         check(
-            "بدون مدل، پاسخ قطعی آرشیو فرستاده شد",
-            "ابوالقاسمی" in msg_fast.sent[-1]
-            and msg_fast.sent[-1] != bot.MODEL_UNAVAILABLE_MESSAGE,
+            "بدون مدل پاسخ داده‌ای/quick answer فرستاده نشد",
+            "ابوالقاسمی" not in msg_fast.sent[-1],
             str(msg_fast.sent),
         )
         check(
-            "پیام «در حال تحلیل» ساخته نشد",
-            all(not ph.text.startswith("⏳") for ph in msg_fast.placeholders),
-            str([ph.text[:30] for ph in msg_fast.placeholders]),
+            "بدون مدل پیام در دسترس نبودن مدل آمد",
+            msg_fast.sent[-1] == bot.MODEL_UNAVAILABLE_MESSAGE,
+            str(msg_fast.sent),
         )
         check(
             "هیچ دکمه‌ی inline (تحلیل/API/لغو) زیر پاسخ نیست",

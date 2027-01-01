@@ -383,16 +383,19 @@ async def _maybe_send_voice(message, context, text: str) -> None:
 
 
 ANALYSIS_HEADER = "🤖 تحلیل با مدل هوش مصنوعی"
+NO_VALID_ANALYSIS_MESSAGE = (
+    "⚠️ مدل هوش مصنوعی نتوانست تحلیل قابل‌استنادی بسازد. کمی بعد دوباره تلاش کن."
+)
 
 
 def compose_deep_text(result: dict) -> str:
-    """فقط متن تحلیل مدل؛ هیچ پاسخ داده‌محور یا quick answerی ارسال نمی‌شود."""
+    """متن تحلیل مدل؛ اگر مدل در دسترس نبود یا تحلیل نامعتبر بود، پیام شفاف."""
     if result.get("ok"):
         return f"{ANALYSIS_HEADER}\n\n{result['text'].strip()}"
 
     if result.get("model_failed"):
         return MODEL_UNAVAILABLE_MESSAGE
-    return "⚠️ مدل هوش مصنوعی نتوانست تحلیل قابل‌استنادی بسازد. کمی بعد دوباره تلاش کن."
+    return NO_VALID_ANALYSIS_MESSAGE
 
 
 # Ollama روی رانر فقط یک درخواست را هم‌زمان پردازش می‌کند؛ اگر دو نفر دکمه را
@@ -530,12 +533,10 @@ async def _handle_message_inner(update: Update, context: BaleContext) -> None:
     # کاربر فرستاده نمی‌شود.
     reaction_facts = fallback.answer(STORE, user_text)
 
-    # مسیر سریعِ قطعی: سؤال‌های factی (مجاز بودن، زمان/امتحان/واحد درس،
-    # ارائه‌های این ترم، ابهام نام) و سؤال‌های نظریِ پاسخ‌پذیر از آرشیو
-    # (نظر تک‌استاد، جنبه‌ی نمره‌دهی/حضور/امتحان، مقایسه‌ی دو استاد) با قطعیت
-    # جواب می‌گیرند و مدل اصلاً صدا زده نمی‌شود — فوری و بدون ریسک عددسازی.
-    # مدل فقط برای سؤال‌های آزادِ باقی‌مانده صدا زده می‌شود.
-    fact_text = fallback.fact_answer(STORE, user_text) or fallback.opinion_answer(STORE, user_text)
+    # فقط سؤال‌های صرفاً factی (مجاز بودن، زمان/امتحان/واحد درس، ارائه‌های این
+    # ترم، ابهام نام) مستقیم از جدول رسمی جواب می‌گیرند؛ سؤال‌های نظری و مقایسه
+    # را مدل هوش مصنوعی تحلیل می‌کند.
+    fact_text = fallback.fact_answer(STORE, user_text)
     if fact_text:
         log.info("پاسخ قطعی داده‌ای بدون مدل: %s", user_text[:60])
         if reaction_facts:
@@ -578,6 +579,14 @@ async def _handle_message_inner(update: Update, context: BaleContext) -> None:
     provider = analysis_provider()
     if provider:
         final = await run_deep(STORE, user_text, provider=provider, user_id=user_id)
+        if final == NO_VALID_ANALYSIS_MESSAGE:
+            # مدل جواب نامعتبر داد؛ پاسخ مستند آرشیو بهتر از پیام خطا است.
+            archive_text = fallback.opinion_answer(STORE, user_text) or fallback.fact_answer(
+                STORE, user_text
+            )
+            if archive_text:
+                log.info("تحلیل مدل قابل‌استناد نبود؛ پاسخ آرشیو فرستاده شد: %s", user_text[:60])
+                final = archive_text
     else:
         log.warning("هیچ مدل هوش مصنوعی در دسترس نیست؛ پیام «مدل در دسترس نیست» فرستاده می‌شود.")
         final = MODEL_UNAVAILABLE_MESSAGE
